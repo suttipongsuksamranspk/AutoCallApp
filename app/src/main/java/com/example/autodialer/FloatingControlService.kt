@@ -45,9 +45,7 @@ class FloatingControlService : Service() {
         }
 
         fullPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#EB181818"))
-            setPadding(16, 12, 16, 12)
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#EB181818")); setPadding(16, 12, 16, 12)
         }
 
         val headerRow = LinearLayout(this)
@@ -120,10 +118,10 @@ class FloatingControlService : Service() {
 object AutoCallState {
     var isRunning = false; var isCallingNow = false; var autoSpeaker = true
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L; var emptyScrollCount = 0
-    val calledItems = HashSet<String>()
+    val calledItems = mutableSetOf<String>()
     var onUpdate: ((Int) -> Unit)? = null; var onAutoStop: ((String) -> Unit)? = null
 
     fun loadHistory(ctx: Context) { calledItems.clear(); calledItems.addAll(ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getStringSet("called", emptySet()) ?: emptySet()) }
-    fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", HashSet(calledItems)).apply() }
+    fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", calledItems.toSet()).apply() }
     fun clearHistory(ctx: Context) { calledItems.clear(); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().remove("called").apply() }
 }
