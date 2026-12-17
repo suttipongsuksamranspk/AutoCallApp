@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.graphics.Path
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -18,9 +19,34 @@ import android.view.accessibility.AccessibilityNodeInfo
 class AutoCallAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var simClickLock = false
+    private var lastWorkAppPackage: String? = null
+    private var hangupRunnable: Runnable? = null
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val root = rootInActiveWindow ?: return
+        val currentPkg = root.packageName?.toString()
+
+        if (!currentPkg.isNullOrEmpty() &&
+            currentPkg != packageName &&
+            !currentPkg.contains("dialer", true) &&
+            !currentPkg.contains("telecom", true) &&
+            !currentPkg.contains("incallui", true) &&
+            !currentPkg.contains("launcher", true) &&
+            !currentPkg.contains("systemui", true)
+        ) {
+            lastWorkAppPackage = currentPkg
+        }
+
+        // หยุดตัดสายอัตโนมัติเมื่อลูกค้ารับสาย (ยกเว้นโหมดเทอร์โบ 1.5 วิ ที่ต้องการยิงมิสคอลอย่างเดียว)
+        if (AutoCallState.isRunning && AutoCallState.isCallingNow && AutoCallState.hangupDelayMs > 1500L) {
+            if (isCallAnswered(root)) {
+                hangupRunnable?.let { handler.removeCallbacks(it) }
+                AutoCallState.isRunning = false
+                AutoCallState.isCallingNow = false
+                AutoCallState.onAutoStop?.invoke("ลูกค้ารับสายแล้ว! หยุดอัตโนมัติ")
+                return
+            }
+        }
 
         if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
             if (handleSimDialog(root, AutoCallState.simMode)) return
@@ -30,6 +56,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
         if (!scan(root)) {
             AutoCallState.isCallingNow = true
+            val scrollWait = if (AutoCallState.hangupDelayMs <= 1500L) 500L else 1000L
             handler.postDelayed({
                 if (AutoCallState.isRunning) {
                     AutoCallState.emptyScrollCount++
@@ -38,18 +65,29 @@ class AutoCallAccessibilityService : AccessibilityService() {
                         AutoCallState.isCallingNow = false
                         AutoCallState.emptyScrollCount = 0
                         playBeep()
-                        AutoCallState.onAutoStop?.invoke()
+                        AutoCallState.onAutoStop?.invoke("โทรครบทุกรายการแล้ว!")
                     } else {
                         scroll()
-                        handler.postDelayed({ AutoCallState.isCallingNow = false }, 1500L)
+                        val afterScroll = if (AutoCallState.hangupDelayMs <= 1500L) 800L else 1500L
+                        handler.postDelayed({ AutoCallState.isCallingNow = false }, afterScroll)
                     }
                 } else {
                     AutoCallState.isCallingNow = false
                 }
-            }, 1000L)
+            }, scrollWait)
         } else {
             AutoCallState.emptyScrollCount = 0
         }
+    }
+
+    private fun isCallAnswered(node: AccessibilityNodeInfo): Boolean {
+        val t = node.text?.toString()?.trim() ?: ""
+        if (t.matches(Regex("^0\\d:[0-5]\\d$"))) return true
+        for (i in 0 until node.childCount) {
+            val c = node.getChild(i) ?: continue
+            if (isCallAnswered(c)) return true
+        }
+        return false
     }
 
     private fun handleSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
@@ -68,7 +106,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
         val targetIndex = if (targetSim == "ซิม 1") 0 else 1
         simClickLock = true
-        handler.postDelayed({ simClickLock = false }, 1500L)
+        handler.postDelayed({ simClickLock = false }, 1200L)
 
         if (simButtons.size > targetIndex) {
             simButtons[targetIndex].performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -136,10 +174,19 @@ class AutoCallAccessibilityService : AccessibilityService() {
             AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
             node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
 
-            handler.postDelayed({
-                hangup()
-                handler.postDelayed({ AutoCallState.isCallingNow = false }, AutoCallState.cooldownMs)
-            }, AutoCallState.hangupDelayMs + 2000L)
+            val waitReturn = if (AutoCallState.hangupDelayMs <= 1500L) 400L else 700L
+
+            val task = Runnable {
+                if (AutoCallState.isRunning) {
+                    hangup()
+                    handler.postDelayed({
+                        returnToWorkApp()
+                        handler.postDelayed({ AutoCallState.isCallingNow = false }, AutoCallState.cooldownMs)
+                    }, waitReturn)
+                }
+            }
+            hangupRunnable = task
+            handler.postDelayed(task, AutoCallState.hangupDelayMs + 1600L)
             return true
         }
 
@@ -148,6 +195,21 @@ class AutoCallAccessibilityService : AccessibilityService() {
             if (scan(c)) return true
         }
         return false
+    }
+
+    private fun returnToWorkApp() {
+        val targetPkg = lastWorkAppPackage
+        if (!targetPkg.isNullOrEmpty()) {
+            try {
+                val launchIntent = packageManager.getLaunchIntentForPackage(targetPkg)
+                if (launchIntent != null) {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    startActivity(launchIntent)
+                    return
+                }
+            } catch (_: Exception) {}
+        }
+        performGlobalAction(GLOBAL_ACTION_BACK)
     }
 
     private fun read(n: AccessibilityNodeInfo, l: ArrayList<String>) {
@@ -160,7 +222,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         val path = Path()
         path.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.75f)
         path.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.30f)
-        val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 400)).build()
+        val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 350)).build()
         dispatchGesture(g, null, null)
     }
 
@@ -184,7 +246,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
                     dispatchGesture(g, null, null)
                 }
             } catch (_: Exception) {}
-        }, 400L)
+        }, 350L)
     }
 
     private fun clickHangup(node: AccessibilityNodeInfo): Boolean {

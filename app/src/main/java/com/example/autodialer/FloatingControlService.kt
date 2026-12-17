@@ -18,16 +18,21 @@ import android.widget.Toast
 
 class FloatingControlService : Service() {
     private lateinit var wm: WindowManager
-    private lateinit var layout: LinearLayout
+    private lateinit var rootContainer: LinearLayout
+    private lateinit var fullPanel: LinearLayout
+    private lateinit var miniBubble: TextView
+
     private var fIdx = 0
-    private var tIdx = 1
+    private var tIdx = 2
     private var sIdx = 0
-    private var cIdx = 1
+    private var cIdx = 2
 
     private val filters = arrayOf("ทั้งหมด", "Non-COD", "COD")
-    private val timers = longArrayOf(3000L, 5000L, 8000L)
+    private val timers = longArrayOf(1500L, 3000L, 5000L, 8000L)
+    private val timerLabels = arrayOf("⚡1.5วิ", "3 วิ", "5 วิ", "8 วิ")
     private val sims = arrayOf("ปกติ", "ซิม 1", "ซิม 2")
-    private val cooldowns = longArrayOf(1000L, 2000L, 4000L)
+    private val cooldowns = longArrayOf(500L, 1000L, 2000L, 4000L)
+    private val cooldownLabels = arrayOf("⚡0.5วิ", "1 วิ", "2 วิ", "4 วิ")
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -36,15 +41,40 @@ class FloatingControlService : Service() {
         AutoCallState.loadHistory(this)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
-        layout.setBackgroundColor(Color.parseColor("#EB181818"))
-        layout.setPadding(18, 14, 18, 14)
+        rootContainer = LinearLayout(this)
+        rootContainer.orientation = LinearLayout.VERTICAL
 
+        miniBubble = TextView(this)
+        miniBubble.text = "📞"
+        miniBubble.textSize = 20f
+        miniBubble.gravity = Gravity.CENTER
+        miniBubble.setBackgroundColor(Color.parseColor("#E53935"))
+        miniBubble.setTextColor(Color.WHITE)
+        miniBubble.setPadding(28, 22, 28, 22)
+        miniBubble.visibility = View.GONE
+
+        fullPanel = LinearLayout(this)
+        fullPanel.orientation = LinearLayout.VERTICAL
+        fullPanel.setBackgroundColor(Color.parseColor("#EB181818"))
+        fullPanel.setPadding(16, 12, 16, 12)
+
+        val headerRow = LinearLayout(this)
+        headerRow.orientation = LinearLayout.HORIZONTAL
         val txt = TextView(this)
-        txt.text = "⠿ Auto Call V4 (${AutoCallState.calledItems.size})"
+        txt.text = "⠿ Auto Call V6 (${AutoCallState.calledItems.size})   "
         txt.setTextColor(Color.WHITE)
-        txt.textSize = 13f
+        txt.textSize = 12f
+
+        val btnMin = Button(this)
+        btnMin.text = "—"
+        btnMin.textSize = 11f
+        btnMin.setOnClickListener {
+            fullPanel.visibility = View.GONE
+            miniBubble.visibility = View.VISIBLE
+            miniBubble.setBackgroundColor(if (AutoCallState.isRunning) Color.parseColor("#43A047") else Color.parseColor("#E53935"))
+        }
+        headerRow.addView(txt)
+        headerRow.addView(btnMin)
 
         val row1 = LinearLayout(this)
         val btnF = Button(this)
@@ -72,18 +102,18 @@ class FloatingControlService : Service() {
         btnT.text = "ตัด: 5 วิ"
         btnT.textSize = 10f
         btnT.setOnClickListener {
-            tIdx = (tIdx + 1) % 3
+            tIdx = (tIdx + 1) % 4
             AutoCallState.hangupDelayMs = timers[tIdx]
-            btnT.text = "ตัด: ${timers[tIdx] / 1000} วิ"
+            btnT.text = "ตัด: ${timerLabels[tIdx]}"
         }
 
         val btnC = Button(this)
         btnC.text = "พัก: 2 วิ"
         btnC.textSize = 10f
         btnC.setOnClickListener {
-            cIdx = (cIdx + 1) % 3
+            cIdx = (cIdx + 1) % 4
             AutoCallState.cooldownMs = cooldowns[cIdx]
-            btnC.text = "พัก: ${cooldowns[cIdx] / 1000} วิ"
+            btnC.text = "พัก: ${cooldownLabels[cIdx]}"
         }
         row2.addView(btnT)
         row2.addView(btnC)
@@ -98,7 +128,9 @@ class FloatingControlService : Service() {
             AutoCallState.isRunning = !AutoCallState.isRunning
             AutoCallState.emptyScrollCount = 0
             btnGo.text = if (AutoCallState.isRunning) "⏸ หยุดโทร" else "▶ เริ่มโทร"
-            btnGo.setBackgroundColor(if (AutoCallState.isRunning) Color.parseColor("#43A047") else Color.parseColor("#E53935"))
+            val col = if (AutoCallState.isRunning) Color.parseColor("#43A047") else Color.parseColor("#E53935")
+            btnGo.setBackgroundColor(col)
+            miniBubble.setBackgroundColor(col)
         }
 
         val btnClr = Button(this)
@@ -106,46 +138,70 @@ class FloatingControlService : Service() {
         btnClr.textSize = 10f
         btnClr.setOnClickListener {
             AutoCallState.clearHistory(this)
-            txt.text = "⠿ Auto Call V4 (0)"
+            txt.text = "⠿ Auto Call V6 (0)   "
             Toast.makeText(this, "ล้างประวัติถาวรแล้ว", Toast.LENGTH_SHORT).show()
         }
         row3.addView(btnGo)
         row3.addView(btnClr)
 
-        layout.addView(txt)
-        layout.addView(row1)
-        layout.addView(row2)
-        layout.addView(row3)
+        fullPanel.addView(headerRow)
+        fullPanel.addView(row1)
+        fullPanel.addView(row2)
+        fullPanel.addView(row3)
+
+        rootContainer.addView(miniBubble)
+        rootContainer.addView(fullPanel)
 
         val flag = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val p = WindowManager.LayoutParams(-2, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
         p.gravity = Gravity.TOP or Gravity.START
         p.x = 30
-        p.y = 220
+        p.y = 200
 
-        txt.setOnTouchListener(object : View.OnTouchListener {
-            var ix = 0; var iy = 0; var tx = 0f; var ty = 0f
-            override fun onTouch(v: View, e: MotionEvent): Boolean {
-                if (e.action == MotionEvent.ACTION_DOWN) { ix = p.x; iy = p.y; tx = e.rawX; ty = e.rawY; return true }
-                if (e.action == MotionEvent.ACTION_MOVE) { p.x = ix + (e.rawX - tx).toInt(); p.y = iy + (e.rawY - ty).toInt(); wm.updateViewLayout(layout, p); return true }
-                return false
-            }
-        })
+        txt.setOnTouchListener(makeDragListener(p, false))
+        miniBubble.setOnTouchListener(makeDragListener(p, true))
 
-        AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ Auto Call V4 ($c)" } }
-        AutoCallState.onAutoStop = {
+        AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ Auto Call V6 ($c)   " } }
+        AutoCallState.onAutoStop = { reason ->
             btnGo.post {
                 btnGo.text = "▶ เริ่มโทร"
                 btnGo.setBackgroundColor(Color.parseColor("#E53935"))
-                Toast.makeText(this, "โทรครบทุกรายการแล้ว!", Toast.LENGTH_LONG).show()
+                miniBubble.setBackgroundColor(Color.parseColor("#E53935"))
+                Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
             }
         }
-        wm.addView(layout, p)
+        wm.addView(rootContainer, p)
+    }
+
+    private fun makeDragListener(p: WindowManager.LayoutParams, isBubble: Boolean): View.OnTouchListener {
+        return object : View.OnTouchListener {
+            var ix = 0; var iy = 0; var tx = 0f; var ty = 0f; var moved = false
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> { ix = p.x; iy = p.y; tx = e.rawX; ty = e.rawY; moved = false; return true }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (e.rawX - tx).toInt(); val dy = (e.rawY - ty).toInt()
+                        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) moved = true
+                        p.x = ix + dx; p.y = iy + dy
+                        wm.updateViewLayout(rootContainer, p)
+                        return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (isBubble && !moved) {
+                            miniBubble.visibility = View.GONE
+                            fullPanel.visibility = View.VISIBLE
+                        }
+                        return true
+                    }
+                }
+                return false
+            }
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        if (::layout.isInitialized) wm.removeView(layout)
+        if (::rootContainer.isInitialized) wm.removeView(rootContainer)
     }
 }
 
@@ -159,7 +215,7 @@ object AutoCallState {
     var emptyScrollCount = 0
     val calledItems = HashSet<String>()
     var onUpdate: ((Int) -> Unit)? = null
-    var onAutoStop: (() -> Unit)? = null
+    var onAutoStop: ((String) -> Unit)? = null
 
     fun loadHistory(ctx: Context) {
         val prefs = ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE)
@@ -170,13 +226,11 @@ object AutoCallState {
 
     fun addHistory(ctx: Context, key: String) {
         calledItems.add(key)
-        val prefs = ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE)
-        prefs.edit().putStringSet("called", HashSet(calledItems)).apply()
+        ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", HashSet(calledItems)).apply()
     }
 
     fun clearHistory(ctx: Context) {
         calledItems.clear()
-        val prefs = ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE)
-        prefs.edit().remove("called").apply()
+        ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().remove("called").apply()
     }
 }
