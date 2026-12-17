@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.telecom.TelecomManager
+import android.telephony.TelephonyManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -58,7 +59,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
             handler.postDelayed({
                 hangup()
-                handler.postDelayed({ AutoCallState.isCallingNow = false }, 2000L)
+                handler.postDelayed({ AutoCallState.isCallingNow = false }, 2200L)
             }, AutoCallState.hangupDelayMs + 1500L)
             return true
         }
@@ -84,10 +85,51 @@ class AutoCallAccessibilityService : AccessibilityService() {
         dispatchGesture(g, null, null)
     }
 
-    @SuppressLint("MissingPermission")
+    @SuppressLint("MissingPermission", "DEPRECATION")
     private fun hangup() {
-        val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall()
+        try {
+            val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall()
+        } catch (_: Exception) {}
+
+        rootInActiveWindow?.let { clickHangup(it) }
+
+        handler.postDelayed({
+            try {
+                val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+                if (tel.callState == TelephonyManager.CALL_STATE_OFFHOOK) {
+                    val dm = resources.displayMetrics
+                    val p = Path()
+                    p.moveTo(dm.widthPixels * 0.5f, dm.heightPixels * 0.86f)
+                    val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 100)).build()
+                    dispatchGesture(g, null, null)
+                }
+            } catch (_: Exception) {}
+        }, 400L)
+    }
+
+    private fun clickHangup(node: AccessibilityNodeInfo): Boolean {
+        val t = node.text?.toString() ?: ""
+        val d = node.contentDescription?.toString() ?: ""
+        if (t.contains("วางสาย") || d.contains("วางสาย") || t.contains("สิ้นสุด") || d.contains("สิ้นสุด") || d.contains("End", true)) {
+            if (node.isClickable) {
+                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                return true
+            }
+            var p = node.parent
+            while (p != null) {
+                if (p.isClickable) {
+                    p.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    return true
+                }
+                p = p.parent
+            }
+        }
+        for (i in 0 until node.childCount) {
+            val c = node.getChild(i) ?: continue
+            if (clickHangup(c)) return true
+        }
+        return false
     }
 
     override fun onInterrupt() { AutoCallState.isRunning = false }
