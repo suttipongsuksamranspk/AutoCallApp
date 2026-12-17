@@ -17,33 +17,33 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!AutoCallState.isRunning || AutoCallState.isCallingNow) return
-        val rootNode = rootInActiveWindow ?: return
+        val root = rootInActiveWindow ?: return
 
-        if (!scanAndClick(rootNode)) {
+        if (!scan(root)) {
             AutoCallState.isCallingNow = true
             handler.postDelayed({
-                if (AutoCallState.isRunning) scrollDown()
+                if (AutoCallState.isRunning) scroll()
                 handler.postDelayed({ AutoCallState.isCallingNow = false }, 1500L)
             }, 1000L)
         }
     }
 
-    private fun scanAndClick(node: AccessibilityNodeInfo): Boolean {
-        val text = node.text?.toString() ?: ""
-        val desc = node.contentDescription?.toString() ?: ""
+    private fun scan(node: AccessibilityNodeInfo): Boolean {
+        val t = node.text?.toString() ?: ""
+        val d = node.contentDescription?.toString() ?: ""
 
-        if ((text.contains("โทร") || desc.contains("โทร") || desc.contains("Call", true)) && node.isClickable) {
-            val texts = ArrayList<String>()
+        if ((t.contains("โทร") || d.contains("โทร") || d.contains("Call", true)) && node.isClickable) {
+            val list = ArrayList<String>()
             var p = node.parent
-            var d = 0
-            while (p != null && d < 4) {
-                getTexts(p, texts)
-                if (texts.size >= 3) break
+            var depth = 0
+            while (p != null && depth < 4) {
+                read(p, list)
+                if (list.size >= 3) break
                 p = p.parent
-                d++
+                depth++
             }
 
-            val info = texts.joinToString("|")
+            val info = list.joinToString("|")
             val key = info.take(80).ifEmpty { "${node.hashCode()}" }
             if (AutoCallState.calledItems.contains(key)) return false
 
@@ -53,41 +53,39 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
             AutoCallState.isCallingNow = true
             AutoCallState.calledItems.add(key)
-            AutoCallState.onCountUpdated?.invoke(AutoCallState.calledItems.size)
+            AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
             node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
 
             handler.postDelayed({
-                endCall()
+                hangup()
                 handler.postDelayed({ AutoCallState.isCallingNow = false }, 2000L)
             }, AutoCallState.hangupDelayMs + 1500L)
             return true
         }
 
         for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            if (scanAndClick(child)) return true
+            val c = node.getChild(i) ?: continue
+            if (scan(c)) return true
         }
         return false
     }
 
-    private fun getTexts(node: AccessibilityNodeInfo, list: ArrayList<String>) {
-        node.text?.toString()?.trim()?.let { if (it.isNotEmpty() && it != "โทร") list.add(it) }
-        for (i in 0 until node.childCount) node.getChild(i)?.let { getTexts(it, list) }
+    private fun read(n: AccessibilityNodeInfo, l: ArrayList<String>) {
+        n.text?.toString()?.trim()?.let { if (it.isNotEmpty() && it != "โทร") l.add(it) }
+        for (i in 0 until n.childCount) n.getChild(i)?.let { read(it, l) }
     }
 
-    private fun scrollDown() {
+    private fun scroll() {
         val dm = resources.displayMetrics
         val path = Path()
         path.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.75f)
         path.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.30f)
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 400))
-            .build()
-        dispatchGesture(gesture, null, null)
+        val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 400)).build()
+        dispatchGesture(g, null, null)
     }
 
     @SuppressLint("MissingPermission")
-    private fun endCall() {
+    private fun hangup() {
         val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall()
     }

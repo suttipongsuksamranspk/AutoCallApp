@@ -16,160 +16,98 @@ import android.widget.TextView
 import android.widget.Toast
 
 class FloatingControlService : Service() {
-    private lateinit var windowManager: WindowManager
-    private lateinit var floatingLayout: LinearLayout
-    private lateinit var btnToggle: Button
-    private lateinit var btnFilter: Button
-    private lateinit var btnTimer: Button
-    private lateinit var txtCount: TextView
-
-    private val filters = listOf("ทั้งหมด", "Non-COD", "COD")
-    private var filterIndex = 0
-
-    private val timers = listOf(3000L, 5000L, 8000L)
-    private var timerIndex = 1
+    private lateinit var wm: WindowManager
+    private lateinit var layout: LinearLayout
+    private var fIdx = 0
+    private var tIdx = 1
+    private val filters = arrayOf("ทั้งหมด", "Non-COD", "COD")
+    private val timers = longArrayOf(3000L, 5000L, 8000L)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        layout = LinearLayout(this)
+        layout.orientation = LinearLayout.VERTICAL
+        layout.setBackgroundColor(Color.parseColor("#E61A1A1A"))
+        layout.setPadding(20, 16, 20, 16)
 
-        floatingLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#E61A1A1A"))
-            setPadding(24, 20, 24, 20)
+        val txt = TextView(this)
+        txt.text = "⠿ Auto Call (0)"
+        txt.setTextColor(Color.WHITE)
+        txt.textSize = 13f
+
+        val row1 = LinearLayout(this)
+        val btnF = Button(this)
+        btnF.text = "งาน: ทั้งหมด"
+        btnF.textSize = 11f
+        btnF.setOnClickListener {
+            fIdx = (fIdx + 1) % 3
+            AutoCallState.filterMode = filters[fIdx]
+            btnF.text = "งาน: ${filters[fIdx]}"
         }
 
-        txtCount = TextView(this).apply {
-            text = "⠿ Auto Call (โทรแล้ว: 0)"
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            setPadding(0, 0, 0, 12)
+        val btnT = Button(this)
+        btnT.text = "ตัด: 5 วิ"
+        btnT.textSize = 11f
+        btnT.setOnClickListener {
+            tIdx = (tIdx + 1) % 3
+            AutoCallState.hangupDelayMs = timers[tIdx]
+            btnT.text = "ตัด: ${timers[tIdx] / 1000} วิ"
+        }
+        row1.addView(btnF)
+        row1.addView(btnT)
+
+        val row2 = LinearLayout(this)
+        val btnGo = Button(this)
+        btnGo.text = "▶ เริ่มโทร"
+        btnGo.textSize = 12f
+        btnGo.setBackgroundColor(Color.parseColor("#E53935"))
+        btnGo.setTextColor(Color.WHITE)
+        btnGo.setOnClickListener {
+            AutoCallState.isRunning = !AutoCallState.isRunning
+            btnGo.text = if (AutoCallState.isRunning) "⏸ หยุดโทร" else "▶ เริ่มโทร"
+            btnGo.setBackgroundColor(if (AutoCallState.isRunning) Color.parseColor("#43A047") else Color.parseColor("#E53935"))
         }
 
-        val configRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val btnClr = Button(this)
+        btnClr.text = "↺ ล้าง"
+        btnClr.textSize = 11f
+        btnClr.setOnClickListener {
+            AutoCallState.calledItems.clear()
+            txt.text = "⠿ Auto Call (0)"
+            Toast.makeText(this, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show()
         }
+        row2.addView(btnGo)
+        row2.addView(btnClr)
 
-        btnFilter = Button(this).apply {
-            text = "งาน: ทั้งหมด"
-            textSize = 11f
-            setBackgroundColor(Color.parseColor("#37474F"))
-            setTextColor(Color.WHITE)
-            setOnClickListener {
-                filterIndex = (filterIndex + 1) % filters.size
-                AutoCallState.filterMode = filters[filterIndex]
-                text = "งาน: ${AutoCallState.filterMode}"
-            }
-        }
+        layout.addView(txt)
+        layout.addView(row1)
+        layout.addView(row2)
 
-        btnTimer = Button(this).apply {
-            text = "ตัด: 5 วิ"
-            textSize = 11f
-            setBackgroundColor(Color.parseColor("#37474F"))
-            setTextColor(Color.WHITE)
-            setOnClickListener {
-                timerIndex = (timerIndex + 1) % timers.size
-                AutoCallState.hangupDelayMs = timers[timerIndex]
-                text = "ตัด: ${timers[timerIndex] / 1000} วิ"
-            }
-        }
+        val flag = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+        val p = WindowManager.LayoutParams(-2, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
+        p.gravity = Gravity.TOP or Gravity.START
+        p.x = 40
+        p.y = 250
 
-        configRow.addView(btnFilter)
-        configRow.addView(btnTimer)
-
-        val actionRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 8, 0, 0)
-        }
-
-        btnToggle = Button(this).apply {
-            text = "▶ เริ่มโทร"
-            textSize = 12f
-            setBackgroundColor(Color.parseColor("#E53935"))
-            setTextColor(Color.WHITE)
-            setOnClickListener {
-                AutoCallState.isRunning = !AutoCallState.isRunning
-                text = if (AutoCallState.isRunning) "⏸ หยุดโทร" else "▶ เริ่มโทร"
-                setBackgroundColor(
-                    if (AutoCallState.isRunning) Color.parseColor("#43A047")
-                    else Color.parseColor("#E53935")
-                )
-                txtCount.text = "⠿ Auto Call (โทรแล้ว: ${AutoCallState.calledItems.size})"
-            }
-        }
-
-        val btnReset = Button(this).apply {
-            text = "↺ ล้างประวัติ"
-            textSize = 11f
-            setBackgroundColor(Color.parseColor("#546E7A"))
-            setTextColor(Color.WHITE)
-            setOnClickListener {
-                AutoCallState.calledItems.clear()
-                txtCount.text = "⠿ Auto Call (โทรแล้ว: 0)"
-                Toast.makeText(this@FloatingControlService, "ล้างประวัติการโทรแล้ว", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        actionRow.addView(btnToggle)
-        actionRow.addView(btnReset)
-
-        floatingLayout.addView(txtCount)
-        floatingLayout.addView(configRow)
-        floatingLayout.addView(actionRow)
-
-        val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
-
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            layoutFlag,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = 40
-            y = 250
-        }
-
-        txtCount.setOnTouchListener(object : View.OnTouchListener {
-            private var initialX = 0
-            private var initialY = 0
-            private var initialTouchX = 0f
-            private var initialTouchY = 0f
-            override fun onTouch(v: View, event: MotionEvent): Boolean {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        initialX = params.x; initialY = params.y
-                        initialTouchX = event.rawX; initialTouchY = event.rawY
-                        return true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        params.x = initialX + (event.rawX - initialTouchX).toInt()
-                        params.y = initialY + (event.rawY - initialTouchY).toInt()
-                        windowManager.updateViewLayout(floatingLayout, params)
-                        return true
-                    }
-                }
+        txt.setOnTouchListener(object : View.OnTouchListener {
+            var ix = 0; var iy = 0; var tx = 0f; var ty = 0f
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                if (e.action == MotionEvent.ACTION_DOWN) { ix = p.x; iy = p.y; tx = e.rawX; ty = e.rawY; return true }
+                if (e.action == MotionEvent.ACTION_MOVE) { p.x = ix + (e.rawX - tx).toInt(); p.y = iy + (e.rawY - ty).toInt(); wm.updateViewLayout(layout, p); return true }
                 return false
             }
         })
 
-        AutoCallState.onCountUpdated = { count ->
-            txtCount.post { txtCount.text = "⠿ Auto Call (โทรแล้ว: $count)" }
-        }
-
-        windowManager.addView(floatingLayout, params)
+        AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ Auto Call ($c)" } }
+        wm.addView(layout, p)
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        if (::floatingLayout.isInitialized) windowManager.removeView(floatingLayout)
+        if (::layout.isInitialized) wm.removeView(layout)
     }
 }
 
@@ -178,6 +116,6 @@ object AutoCallState {
     var isCallingNow = false
     var filterMode = "ทั้งหมด"
     var hangupDelayMs = 5000L
-    val calledItems = mutableSetOf<String>()
-    var onCountUpdated: ((Int) -> Unit)? = null
+    val calledItems = HashSet<String>()
+    var onUpdate: ((Int) -> Unit)? = null
 }
