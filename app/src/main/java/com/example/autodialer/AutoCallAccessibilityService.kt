@@ -19,74 +19,67 @@ class AutoCallAccessibilityService : AccessibilityService() {
         if (!AutoCallState.isRunning || AutoCallState.isCallingNow) return
         val rootNode = rootInActiveWindow ?: return
 
-        val clicked = scanAndClickCallButton(rootNode)
-        if (!clicked) {
+        if (!scanAndClick(rootNode)) {
             AutoCallState.isCallingNow = true
             handler.postDelayed({
-                if (AutoCallState.isRunning) performScrollDown()
+                if (AutoCallState.isRunning) scrollDown()
                 handler.postDelayed({ AutoCallState.isCallingNow = false }, 1500L)
             }, 1000L)
         }
     }
 
-    private fun scanAndClickCallButton(node: AccessibilityNodeInfo): Boolean {
+    private fun scanAndClick(node: AccessibilityNodeInfo): Boolean {
         val text = node.text?.toString() ?: ""
         val desc = node.contentDescription?.toString() ?: ""
 
-        if ((text.contains("โทร") || desc.contains("โทร") || desc.contains("Call", ignoreCase = true)) && node.isClickable) {
-            val cardTexts = ArrayList<String>()
-            var parent = node.parent
-            var depth = 0
-            while (parent != null && depth < 4) {
-                collectTexts(parent, cardTexts)
-                if (cardTexts.size >= 3) break
-                parent = parent.parent
-                depth++
+        if ((text.contains("โทร") || desc.contains("โทร") || desc.contains("Call", true)) && node.isClickable) {
+            val texts = ArrayList<String>()
+            var p = node.parent
+            var d = 0
+            while (p != null && d < 4) {
+                getTexts(p, texts)
+                if (texts.size >= 3) break
+                p = p.parent
+                d++
             }
 
-            val combinedInfo = cardTexts.joinToString(" | ")
-            val itemKey = combinedInfo.take(80).ifEmpty { "${node.hashCode()}" }
+            val info = texts.joinToString("|")
+            val key = info.take(80).ifEmpty { "${node.hashCode()}" }
+            if (AutoCallState.calledItems.contains(key)) return false
 
-            if (AutoCallState.calledItems.contains(itemKey)) return false
-
-            val isCodItem = combinedInfo.contains("COD", ignoreCase = true) || combinedInfo.contains("เก็บเงินปลายทาง")
-            if (AutoCallState.filterMode == "COD" && !isCodItem) return false
-            if (AutoCallState.filterMode == "Non-COD" && isCodItem) return false
+            val isCod = info.contains("COD", true) || info.contains("เก็บเงินปลายทาง")
+            if (AutoCallState.filterMode == "COD" && !isCod) return false
+            if (AutoCallState.filterMode == "Non-COD" && isCod) return false
 
             AutoCallState.isCallingNow = true
-            AutoCallState.calledItems.add(itemKey)
+            AutoCallState.calledItems.add(key)
             AutoCallState.onCountUpdated?.invoke(AutoCallState.calledItems.size)
-
             node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
 
-            val totalWait = AutoCallState.hangupDelayMs + 1500L
             handler.postDelayed({
-                endCurrentCall()
+                endCall()
                 handler.postDelayed({ AutoCallState.isCallingNow = false }, 2000L)
-            }, totalWait)
+            }, AutoCallState.hangupDelayMs + 1500L)
             return true
         }
 
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            if (scanAndClickCallButton(child)) return true
+            if (scanAndClick(child)) return true
         }
         return false
     }
 
-    private fun collectTexts(node: AccessibilityNodeInfo, list: ArrayList<String>) {
+    private fun getTexts(node: AccessibilityNodeInfo, list: ArrayList<String>) {
         node.text?.toString()?.trim()?.let { if (it.isNotEmpty() && it != "โทร") list.add(it) }
-        for (i in 0 until node.childCount) {
-            node.getChild(i)?.let { collectTexts(it, list) }
-        }
+        for (i in 0 until node.childCount) node.getChild(i)?.let { getTexts(it, list) }
     }
 
-    private fun performScrollDown() {
+    private fun scrollDown() {
         val dm = resources.displayMetrics
-        val path = Path().apply {
-            moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.75f)
-            lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.30f)
-        }
+        val path = Path()
+        path.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.75f)
+        path.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.30f)
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 400))
             .build()
@@ -94,7 +87,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun endCurrentCall() {
+    private fun endCall() {
         val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall()
     }
