@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Path
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -22,9 +23,23 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private var lastWorkAppPackage: String? = null
     private var hangupRunnable: Runnable? = null
 
+    @SuppressLint("MissingPermission", "DEPRECATION")
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val root = rootInActiveWindow ?: return
         val currentPkg = root.packageName?.toString()
+
+        if (AutoCallState.isRunning) {
+            try {
+                val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+                if (tel.callState == TelephonyManager.CALL_STATE_RINGING) {
+                    hangupRunnable?.let { handler.removeCallbacks(it) }
+                    AutoCallState.isRunning = false
+                    AutoCallState.isCallingNow = false
+                    AutoCallState.onAutoStop?.invoke("มีสายโทรเข้า! หยุดอัตโนมัติ")
+                    return
+                }
+            } catch (_: Exception) {}
+        }
 
         if (!currentPkg.isNullOrEmpty() &&
             currentPkg != packageName &&
@@ -37,12 +52,12 @@ class AutoCallAccessibilityService : AccessibilityService() {
             lastWorkAppPackage = currentPkg
         }
 
-        // หยุดตัดสายอัตโนมัติเมื่อลูกค้ารับสาย (ยกเว้นโหมดเทอร์โบ 1.5 วิ ที่ต้องการยิงมิสคอลอย่างเดียว)
         if (AutoCallState.isRunning && AutoCallState.isCallingNow && AutoCallState.hangupDelayMs > 1500L) {
             if (isCallAnswered(root)) {
                 hangupRunnable?.let { handler.removeCallbacks(it) }
                 AutoCallState.isRunning = false
                 AutoCallState.isCallingNow = false
+                if (AutoCallState.autoSpeaker) turnOnSpeaker(root)
                 AutoCallState.onAutoStop?.invoke("ลูกค้ารับสายแล้ว! หยุดอัตโนมัติ")
                 return
             }
@@ -78,6 +93,36 @@ class AutoCallAccessibilityService : AccessibilityService() {
         } else {
             AutoCallState.emptyScrollCount = 0
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun turnOnSpeaker(root: AccessibilityNodeInfo) {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            am.mode = AudioManager.MODE_IN_CALL
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val speaker = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                if (speaker != null) am.setCommunicationDevice(speaker)
+            } else {
+                am.isSpeakerphoneOn = true
+            }
+        } catch (_: Exception) {}
+        clickSpeakerButton(root)
+    }
+
+    private fun clickSpeakerButton(node: AccessibilityNodeInfo): Boolean {
+        val t = node.text?.toString() ?: ""
+        val d = node.contentDescription?.toString() ?: ""
+        if (t.contains("ลำโพง") || d.contains("ลำโพง") || d.contains("Speaker", true)) {
+            if (node.isClickable && !node.isSelected) { node.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }
+            var p = node.parent
+            while (p != null) { if (p.isClickable && !p.isSelected) { p.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }; p = p.parent }
+        }
+        for (i in 0 until node.childCount) {
+            val c = node.getChild(i) ?: continue
+            if (clickSpeakerButton(c)) return true
+        }
+        return false
     }
 
     private fun isCallAnswered(node: AccessibilityNodeInfo): Boolean {
