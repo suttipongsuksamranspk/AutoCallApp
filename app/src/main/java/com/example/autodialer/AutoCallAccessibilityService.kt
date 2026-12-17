@@ -174,7 +174,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
             node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
 
-            val waitReturn = if (AutoCallState.hangupDelayMs <= 1500L) 400L else 700L
+            val waitReturn = if (AutoCallState.hangupDelayMs <= 1500L) 200L else 350L
 
             val task = Runnable {
                 if (AutoCallState.isRunning) {

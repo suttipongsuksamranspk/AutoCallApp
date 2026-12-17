@@ -31,8 +31,8 @@ class FloatingControlService : Service() {
     private val timers = longArrayOf(1500L, 3000L, 5000L, 8000L)
     private val timerLabels = arrayOf("⚡1.5วิ", "3 วิ", "5 วิ", "8 วิ")
     private val sims = arrayOf("ปกติ", "ซิม 1", "ซิม 2")
-    private val cooldowns = longArrayOf(500L, 1000L, 2000L, 4000L)
-    private val cooldownLabels = arrayOf("⚡0.5วิ", "1 วิ", "2 วิ", "4 วิ")
+    private val cooldowns = longArrayOf(300L, 800L, 1500L, 3000L)
+    private val cooldownLabels = arrayOf("⚡0.3วิ", "0.8วิ", "1.5วิ", "3 วิ")
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,10 +58,11 @@ class FloatingControlService : Service() {
         fullPanel.setBackgroundColor(Color.parseColor("#EB181818"))
         fullPanel.setPadding(16, 12, 16, 12)
 
+        // แถบหัวข้อ + ปุ่มย่อ [—] + ปุ่มปิด [✕]
         val headerRow = LinearLayout(this)
         headerRow.orientation = LinearLayout.HORIZONTAL
         val txt = TextView(this)
-        txt.text = "⠿ Auto Call V6 (${AutoCallState.calledItems.size})   "
+        txt.text = "⠿ Auto Call V7 (${AutoCallState.calledItems.size})  "
         txt.setTextColor(Color.WHITE)
         txt.textSize = 12f
 
@@ -73,8 +74,22 @@ class FloatingControlService : Service() {
             miniBubble.visibility = View.VISIBLE
             miniBubble.setBackgroundColor(if (AutoCallState.isRunning) Color.parseColor("#43A047") else Color.parseColor("#E53935"))
         }
+
+        val btnClose = Button(this)
+        btnClose.text = "✕"
+        btnClose.textSize = 11f
+        btnClose.setBackgroundColor(Color.parseColor("#B71C1C"))
+        btnClose.setTextColor(Color.WHITE)
+        btnClose.setOnClickListener {
+            AutoCallState.isRunning = false
+            AutoCallState.isCallingNow = false
+            Toast.makeText(this, "ปิดปุ่มลอย Auto Call แล้ว", Toast.LENGTH_SHORT).show()
+            stopSelf()
+        }
+
         headerRow.addView(txt)
         headerRow.addView(btnMin)
+        headerRow.addView(btnClose)
 
         val row1 = LinearLayout(this)
         val btnF = Button(this)
@@ -108,7 +123,7 @@ class FloatingControlService : Service() {
         }
 
         val btnC = Button(this)
-        btnC.text = "พัก: 2 วิ"
+        btnC.text = "พัก: 1.5วิ"
         btnC.textSize = 10f
         btnC.setOnClickListener {
             cIdx = (cIdx + 1) % 4
@@ -138,7 +153,7 @@ class FloatingControlService : Service() {
         btnClr.textSize = 10f
         btnClr.setOnClickListener {
             AutoCallState.clearHistory(this)
-            txt.text = "⠿ Auto Call V6 (0)   "
+            txt.text = "⠿ Auto Call V7 (0)  "
             Toast.makeText(this, "ล้างประวัติถาวรแล้ว", Toast.LENGTH_SHORT).show()
         }
         row3.addView(btnGo)
@@ -161,7 +176,7 @@ class FloatingControlService : Service() {
         txt.setOnTouchListener(makeDragListener(p, false))
         miniBubble.setOnTouchListener(makeDragListener(p, true))
 
-        AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ Auto Call V6 ($c)   " } }
+        AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ Auto Call V7 ($c)  " } }
         AutoCallState.onAutoStop = { reason ->
             btnGo.post {
                 btnGo.text = "▶ เริ่มโทร"
@@ -211,7 +226,7 @@ object AutoCallState {
     var filterMode = "ทั้งหมด"
     var simMode = "ปกติ"
     var hangupDelayMs = 5000L
-    var cooldownMs = 2000L
+    var cooldownMs = 1500L
     var emptyScrollCount = 0
     val calledItems = HashSet<String>()
     var onUpdate: ((Int) -> Unit)? = null
