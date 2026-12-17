@@ -6,7 +6,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Path
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -85,9 +84,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         try {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
             am.mode = AudioManager.MODE_IN_CALL
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let { am.setCommunicationDevice(it) }
-            } else am.isSpeakerphoneOn = true
+            am.isSpeakerphoneOn = true
         } catch (_: Exception) {}
         clickSpk(root)
     }
@@ -191,6 +188,8 @@ class AutoCallAccessibilityService : AccessibilityService() {
         handler.postDelayed({
             try {
                 val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+                if (tel.callState == TelephonyManager.CALL_STATE_OFFHOOK) {
+                    val dm = resources.displayMetrics; val p = Path(); p.moveTo(dm.widthPixels * 0.5f, dm.heightPixels * 0.86f)
 cat << 'EOF' > app/src/main/java/com/example/autodialer/AutoCallAccessibilityService.kt
 package com.example.autodialer
 
@@ -200,7 +199,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Path
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -279,9 +277,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         try {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
             am.mode = AudioManager.MODE_IN_CALL
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let { am.setCommunicationDevice(it) }
-            } else am.isSpeakerphoneOn = true
+            am.isSpeakerphoneOn = true
         } catch (_: Exception) {}
         clickSpk(root)
     }
