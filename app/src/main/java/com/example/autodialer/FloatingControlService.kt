@@ -125,7 +125,8 @@ class FloatingControlService : Service() {
 
 object AutoCallState {
     var isRunning = false; var isCallingNow = false
-    var autoSpeaker = true; var autoSpeaker = true
+    var autoSpeaker = true
+    ; 
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L; var emptyScrollCount = 0
     val calledItems = mutableSetOf<String>()
     var onUpdate: ((Int) -> Unit)? = null; var onAutoStop: ((String) -> Unit)? = null
