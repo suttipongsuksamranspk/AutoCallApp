@@ -17,12 +17,13 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 class AutoCallAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
+    private var simClickLock = false
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val root = rootInActiveWindow ?: return
 
         if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
-            if (trySelectSim(root, AutoCallState.simMode)) return
+            if (handleSimDialog(root, AutoCallState.simMode)) return
         }
 
         if (!AutoCallState.isRunning || AutoCallState.isCallingNow) return
@@ -51,22 +52,60 @@ class AutoCallAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun trySelectSim(node: AccessibilityNodeInfo, targetSim: String): Boolean {
-        val t = node.text?.toString() ?: ""
-        val d = node.contentDescription?.toString() ?: ""
-        val num = if (targetSim == "ซิม 1") "1" else "2"
+    private fun handleSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
+        if (!hasText(root, "เลือก SIM") && !hasText(root, "Select SIM")) return false
+        if (simClickLock) return true
 
-        if (t.equals(targetSim, true) || t.equals("SIM $num", true) || t.equals("SIM$num", true) ||
-            d.contains(targetSim, true) || d.contains("SIM $num", true)) {
-            if (node.isClickable) { node.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }
-            var p = node.parent
-            while (p != null) { if (p.isClickable) { p.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }; p = p.parent }
+        val clickables = ArrayList<AccessibilityNodeInfo>()
+        collectClickables(root, clickables)
+
+        val simButtons = clickables.filter { node ->
+            val texts = ArrayList<String>()
+            readAll(node, texts)
+            val joined = texts.joinToString(" ")
+            joined.isNotEmpty() && !joined.contains("ยกเลิก") && !joined.contains("Cancel", true)
         }
+
+        val targetIndex = if (targetSim == "ซิม 1") 0 else 1
+        simClickLock = true
+        handler.postDelayed({ simClickLock = false }, 1500L)
+
+        if (simButtons.size > targetIndex) {
+            simButtons[targetIndex].performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            return true
+        }
+
+        val dm = resources.displayMetrics
+        val yRatio = if (targetSim == "ซิม 1") 0.72f else 0.81f
+        val p = Path()
+        p.moveTo(dm.widthPixels * 0.45f, dm.heightPixels * yRatio)
+        val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 80)).build()
+        dispatchGesture(g, null, null)
+        return true
+    }
+
+    private fun hasText(node: AccessibilityNodeInfo, query: String): Boolean {
+        val t = node.text?.toString() ?: ""
+        if (t.contains(query, true)) return true
         for (i in 0 until node.childCount) {
             val c = node.getChild(i) ?: continue
-            if (trySelectSim(c, targetSim)) return true
+            if (hasText(c, query)) return true
         }
         return false
+    }
+
+    private fun collectClickables(node: AccessibilityNodeInfo, list: ArrayList<AccessibilityNodeInfo>) {
+        if (node.isClickable) list.add(node)
+        for (i in 0 until node.childCount) {
+            node.getChild(i)?.let { collectClickables(it, list) }
+        }
+    }
+
+    private fun readAll(node: AccessibilityNodeInfo, list: ArrayList<String>) {
+        node.text?.toString()?.trim()?.let { if (it.isNotEmpty()) list.add(it) }
+        for (i in 0 until node.childCount) {
+            node.getChild(i)?.let { readAll(it, list) }
+        }
     }
 
     private fun scan(node: AccessibilityNodeInfo): Boolean {
@@ -100,7 +139,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             handler.postDelayed({
                 hangup()
                 handler.postDelayed({ AutoCallState.isCallingNow = false }, AutoCallState.cooldownMs)
-            }, AutoCallState.hangupDelayMs + 1500L)
+            }, AutoCallState.hangupDelayMs + 2000L)
             return true
         }
 
