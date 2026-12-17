@@ -21,31 +21,30 @@ class AutoCallAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val root = rootInActiveWindow ?: return
 
-        // 1. ระบบช่วยจิ้มเลือกซิมอัตโนมัติหากมีป๊อปอัปถามซิมเด้งขึ้นมา
         if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
             if (trySelectSim(root, AutoCallState.simMode)) return
         }
 
         if (!AutoCallState.isRunning || AutoCallState.isCallingNow) return
 
-        // 2. ค้นหาและกดโทรรายการถัดไป
         if (!scan(root)) {
             AutoCallState.isCallingNow = true
             handler.postDelayed({
                 if (AutoCallState.isRunning) {
                     AutoCallState.emptyScrollCount++
                     if (AutoCallState.emptyScrollCount >= 3) {
-                        // ไถจนสุดจอ 3 รอบแล้วไม่เจอคิวใหม่ -> หยุดอัตโนมัติ + ส่งเสียงเตือน
                         AutoCallState.isRunning = false
                         AutoCallState.isCallingNow = false
                         AutoCallState.emptyScrollCount = 0
-                        playDoneBeep()
+                        playBeep()
                         AutoCallState.onAutoStop?.invoke()
-                        return@postDelayed
+                    } else {
+                        scroll()
+                        handler.postDelayed({ AutoCallState.isCallingNow = false }, 1500L)
                     }
-                    scroll()
+                } else {
+                    AutoCallState.isCallingNow = false
                 }
-                handler.postDelayed({ AutoCallState.isCallingNow = false }, 1500L)
             }, 1000L)
         } else {
             AutoCallState.emptyScrollCount = 0
@@ -59,18 +58,9 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
         if (t.equals(targetSim, true) || t.equals("SIM $num", true) || t.equals("SIM$num", true) ||
             d.contains(targetSim, true) || d.contains("SIM $num", true)) {
-            if (node.isClickable) {
-                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                return true
-            }
+            if (node.isClickable) { node.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }
             var p = node.parent
-            while (p != null) {
-                if (p.isClickable) {
-                    p.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    return true
-                }
-                p = p.parent
-            }
+            while (p != null) { if (p.isClickable) { p.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }; p = p.parent }
         }
         for (i in 0 until node.childCount) {
             val c = node.getChild(i) ?: continue
@@ -173,7 +163,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun playDoneBeep() {
+    private fun playBeep() {
         try {
             val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
             tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 500)
