@@ -75,6 +75,14 @@ class FloatingControlService : Service() {
 
         val row3 = LinearLayout(this)
         val btnSpk = Button(this).apply { text = "🔊 ลำโพง: เปิด"; textSize = 10f; setOnClickListener { AutoCallState.autoSpeaker = !AutoCallState.autoSpeaker; text = if (AutoCallState.autoSpeaker) "🔊 ลำโพง: เปิด" else "🔇 ลำโพง: ปิด" } }
+        val btnSpk = Button(this)
+        btnSpk.text = "🔊 ลำโพง"
+        btnSpk.textSize = 10f
+        btnSpk.setOnClickListener {
+            AutoCallState.autoSpeaker = !AutoCallState.autoSpeaker
+            btnSpk.text = if (AutoCallState.autoSpeaker) "🔊 ลำโพง" else "🔇 ปิดลำโพง"
+        }
+        row3.addView(btnSpk)
         val btnClr = Button(this).apply { text = "↺ ล้าง"; textSize = 10f; setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); txt.text = "⠿ Auto Call V8 (0)  "; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } }
         row3.addView(btnSpk); row3.addView(btnClr)
 
@@ -116,7 +124,8 @@ class FloatingControlService : Service() {
 }
 
 object AutoCallState {
-    var isRunning = false; var isCallingNow = false; var autoSpeaker = true
+    var isRunning = false; var isCallingNow = false
+    var autoSpeaker = true; var autoSpeaker = true
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L; var emptyScrollCount = 0
     val calledItems = mutableSetOf<String>()
     var onUpdate: ((Int) -> Unit)? = null; var onAutoStop: ((String) -> Unit)? = null

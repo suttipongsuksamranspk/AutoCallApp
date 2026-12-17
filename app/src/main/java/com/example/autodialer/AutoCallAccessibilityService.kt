@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Path
 import android.media.AudioManager
+import android.telephony.TelephonyManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
@@ -25,6 +26,18 @@ class AutoCallAccessibilityService : AccessibilityService() {
     @SuppressLint("MissingPermission", "DEPRECATION")
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val root = rootInActiveWindow ?: return
+        if (AutoCallState.isRunning) {
+            try {
+                val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+                if (tel.callState == TelephonyManager.CALL_STATE_RINGING) {
+                    hangupRunnable?.let { handler.removeCallbacks(it) }
+                    AutoCallState.isRunning = false
+                    AutoCallState.isCallingNow = false
+                    AutoCallState.onAutoStop?.invoke("มีสายโทรเข้า! หยุดอัตโนมัติ")
+                    return
+                }
+            } catch (_: Exception) {}
+        }
         val pkg = root.packageName?.toString()
 
         if (AutoCallState.isRunning) {
@@ -50,6 +63,13 @@ class AutoCallAccessibilityService : AccessibilityService() {
                 hangupRunnable?.let { handler.removeCallbacks(it) }
                 AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
                 if (AutoCallState.autoSpeaker) turnOnSpeaker(root)
+                if (AutoCallState.autoSpeaker) {
+                    try {
+                        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        am.mode = AudioManager.MODE_IN_CALL
+                        am.isSpeakerphoneOn = true
+                    } catch (_: Exception) {}
+                }
                 AutoCallState.onAutoStop?.invoke("ลูกค้ารับสายแล้ว! หยุดอัตโนมัติ")
                 return
             }
