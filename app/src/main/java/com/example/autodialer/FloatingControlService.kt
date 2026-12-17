@@ -41,7 +41,6 @@ class FloatingControlService : Service() {
             setPadding(24, 20, 24, 20)
         }
 
-        // แถบหัวข้อ (ใช้จับลากย้ายตำแหน่ง)
         txtCount = TextView(this).apply {
             text = "⠿ Auto Call (โทรแล้ว: 0)"
             setTextColor(Color.WHITE)
@@ -49,7 +48,6 @@ class FloatingControlService : Service() {
             setPadding(0, 0, 0, 12)
         }
 
-        // แถวปุ่มตั้งค่า: กรองงาน + เวลาตัดสาย
         val configRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
@@ -81,7 +79,6 @@ class FloatingControlService : Service() {
         configRow.addView(btnFilter)
         configRow.addView(btnTimer)
 
-        // แถวปุ่มควบคุมหลัก: เริ่ม/หยุด + ล้างประวัติ
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, 8, 0, 0)
@@ -140,7 +137,6 @@ class FloatingControlService : Service() {
             y = 250
         }
 
-        // จับลากย้ายตำแหน่งตรงแถบข้อความด้านบน
         txtCount.setOnTouchListener(object : View.OnTouchListener {
             private var initialX = 0
             private var initialY = 0
@@ -180,7 +176,7 @@ class FloatingControlService : Service() {
 object AutoCallState {
     var isRunning = false
     var isCallingNow = false
-    var filterMode = "ทั้งหมด" // "ทั้งหมด", "Non-COD", "COD"
+    var filterMode = "ทั้งหมด"
     var hangupDelayMs = 5000L
     val calledItems = mutableSetOf<String>()
     var onCountUpdated: ((Int) -> Unit)? = null

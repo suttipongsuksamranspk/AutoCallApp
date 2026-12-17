@@ -34,7 +34,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         val desc = node.contentDescription?.toString() ?: ""
 
         if ((text.contains("โทร") || desc.contains("โทร") || desc.contains("Call", ignoreCase = true)) && node.isClickable) {
-            val cardTexts = mutableListOf<String>()
+            val cardTexts = ArrayList<String>()
             var parent = node.parent
             var depth = 0
             while (parent != null && depth < 4) {
@@ -74,7 +74,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun collectTexts(node: AccessibilityNodeInfo, list: MutableList<String>) {
+    private fun collectTexts(node: AccessibilityNodeInfo, list: ArrayList<String>) {
         node.text?.toString()?.trim()?.let { if (it.isNotEmpty() && it != "โทร") list.add(it) }
         for (i in 0 until node.childCount) {
             node.getChild(i)?.let { collectTexts(it, list) }
