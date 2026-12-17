@@ -5,6 +5,8 @@ import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Path
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -17,16 +19,64 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (!AutoCallState.isRunning || AutoCallState.isCallingNow) return
         val root = rootInActiveWindow ?: return
 
+        // 1. ระบบช่วยจิ้มเลือกซิมอัตโนมัติหากมีป๊อปอัปถามซิมเด้งขึ้นมา
+        if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
+            if (trySelectSim(root, AutoCallState.simMode)) return
+        }
+
+        if (!AutoCallState.isRunning || AutoCallState.isCallingNow) return
+
+        // 2. ค้นหาและกดโทรรายการถัดไป
         if (!scan(root)) {
             AutoCallState.isCallingNow = true
             handler.postDelayed({
-                if (AutoCallState.isRunning) scroll()
+                if (AutoCallState.isRunning) {
+                    AutoCallState.emptyScrollCount++
+                    if (AutoCallState.emptyScrollCount >= 3) {
+                        // ไถจนสุดจอ 3 รอบแล้วไม่เจอคิวใหม่ -> หยุดอัตโนมัติ + ส่งเสียงเตือน
+                        AutoCallState.isRunning = false
+                        AutoCallState.isCallingNow = false
+                        AutoCallState.emptyScrollCount = 0
+                        playDoneBeep()
+                        AutoCallState.onAutoStop?.invoke()
+                        return@postDelayed
+                    }
+                    scroll()
+                }
                 handler.postDelayed({ AutoCallState.isCallingNow = false }, 1500L)
             }, 1000L)
+        } else {
+            AutoCallState.emptyScrollCount = 0
         }
+    }
+
+    private fun trySelectSim(node: AccessibilityNodeInfo, targetSim: String): Boolean {
+        val t = node.text?.toString() ?: ""
+        val d = node.contentDescription?.toString() ?: ""
+        val num = if (targetSim == "ซิม 1") "1" else "2"
+
+        if (t.equals(targetSim, true) || t.equals("SIM $num", true) || t.equals("SIM$num", true) ||
+            d.contains(targetSim, true) || d.contains("SIM $num", true)) {
+            if (node.isClickable) {
+                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                return true
+            }
+            var p = node.parent
+            while (p != null) {
+                if (p.isClickable) {
+                    p.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    return true
+                }
+                p = p.parent
+            }
+        }
+        for (i in 0 until node.childCount) {
+            val c = node.getChild(i) ?: continue
+            if (trySelectSim(c, targetSim)) return true
+        }
+        return false
     }
 
     private fun scan(node: AccessibilityNodeInfo): Boolean {
@@ -53,13 +103,13 @@ class AutoCallAccessibilityService : AccessibilityService() {
             if (AutoCallState.filterMode == "Non-COD" && isCod) return false
 
             AutoCallState.isCallingNow = true
-            AutoCallState.calledItems.add(key)
+            AutoCallState.addHistory(this, key)
             AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
             node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
 
             handler.postDelayed({
                 hangup()
-                handler.postDelayed({ AutoCallState.isCallingNow = false }, 2200L)
+                handler.postDelayed({ AutoCallState.isCallingNow = false }, AutoCallState.cooldownMs)
             }, AutoCallState.hangupDelayMs + 1500L)
             return true
         }
@@ -112,24 +162,22 @@ class AutoCallAccessibilityService : AccessibilityService() {
         val t = node.text?.toString() ?: ""
         val d = node.contentDescription?.toString() ?: ""
         if (t.contains("วางสาย") || d.contains("วางสาย") || t.contains("สิ้นสุด") || d.contains("สิ้นสุด") || d.contains("End", true)) {
-            if (node.isClickable) {
-                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                return true
-            }
+            if (node.isClickable) { node.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }
             var p = node.parent
-            while (p != null) {
-                if (p.isClickable) {
-                    p.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    return true
-                }
-                p = p.parent
-            }
+            while (p != null) { if (p.isClickable) { p.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }; p = p.parent }
         }
         for (i in 0 until node.childCount) {
             val c = node.getChild(i) ?: continue
             if (clickHangup(c)) return true
         }
         return false
+    }
+
+    private fun playDoneBeep() {
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 500)
+        } catch (_: Exception) {}
     }
 
     override fun onInterrupt() { AutoCallState.isRunning = false }
