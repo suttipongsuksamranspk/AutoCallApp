@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
@@ -30,73 +32,92 @@ class FloatingControlService : Service() {
     private val cooldowns = longArrayOf(300L, 800L, 1500L, 3000L)
     private val cooldownLabels = arrayOf("⚡0.3วิ", "0.8วิ", "1.5วิ", "3 วิ")
 
+    private fun pill(bg: String, r: Float = 10f, st: String? = null) = GradientDrawable().apply {
+        val d = resources.displayMetrics.density
+        setColor(Color.parseColor(bg)); cornerRadius = r * d
+        if (st != null) setStroke((1 * d).toInt(), Color.parseColor(st))
+    }
+
+    private fun miniBtn(label: String, bg: String = "#2B2B2B", fg: String = "#FFFFFF"): Button {
+        val d = resources.displayMetrics.density
+        return Button(this).apply {
+            text = label; textSize = 10f; isAllCaps = false; background = pill(bg, 8f, "#444444"); setTextColor(Color.parseColor(fg))
+            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+            setPadding((10 * d).toInt(), (7 * d).toInt(), (10 * d).toInt(), (7 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((3 * d).toInt(), (3 * d).toInt(), (3 * d).toInt(), (3 * d).toInt()) }
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        val d = resources.displayMetrics.density
         AutoCallState.loadHistory(this)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         rootContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         miniBubble = TextView(this).apply {
-            text = "📞"; textSize = 20f; gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#E53935")); setTextColor(Color.WHITE)
-            setPadding(28, 22, 28, 22); visibility = View.GONE
+            text = "📞"; textSize = 18f; gravity = Gravity.CENTER; background = pill("#E53935", 28f, "#FFFFFF")
+            setTextColor(Color.WHITE); setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt()); visibility = View.GONE
         }
 
         fullPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#EB181818")); setPadding(16, 12, 16, 12)
+            orientation = LinearLayout.VERTICAL; background = pill("#EE161616", 16f, "#444444")
+            setPadding((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt())
         }
 
-        val headerRow = LinearLayout(this)
-        val txt = TextView(this).apply { text = "⠿ Auto Call V8 (${AutoCallState.calledItems.size})  "; setTextColor(Color.WHITE); textSize = 12f }
+        val headerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (4 * d).toInt()) }
+        val txt = TextView(this).apply { text = "⠿ V16 โทร:${AutoCallState.calledItems.size} ข้าม:${AutoCallState.skippedCount} "; setTextColor(Color.parseColor("#FFD54F")); setTypeface(null, Typeface.BOLD); textSize = 11f }
         val btnMin = Button(this).apply {
-            text = "—"; textSize = 11f
-            setOnClickListener {
-                fullPanel.visibility = View.GONE; miniBubble.visibility = View.VISIBLE
-                miniBubble.setBackgroundColor(if (AutoCallState.isRunning) Color.parseColor("#43A047") else Color.parseColor("#E53935"))
-            }
+            text = "—"; textSize = 11f; background = pill("#333333", 8f); setTextColor(Color.WHITE); minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+            setPadding((10 * d).toInt(), (4 * d).toInt(), (10 * d).toInt(), (4 * d).toInt())
+            setOnClickListener { fullPanel.visibility = View.GONE; miniBubble.visibility = View.VISIBLE; miniBubble.background = pill(if (AutoCallState.isRunning) "#43A047" else "#E53935", 28f, "#FFFFFF") }
         }
         val btnClose = Button(this).apply {
-            text = "✕"; textSize = 11f; setBackgroundColor(Color.parseColor("#B71C1C")); setTextColor(Color.WHITE)
+            text = "✕"; textSize = 11f; background = pill("#B71C1C", 8f); setTextColor(Color.WHITE); minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+            setPadding((10 * d).toInt(), (4 * d).toInt(), (10 * d).toInt(), (4 * d).toInt())
             setOnClickListener { AutoCallState.isRunning = false; AutoCallState.isCallingNow = false; stopSelf() }
         }
-        headerRow.addView(txt); headerRow.addView(btnMin); headerRow.addView(btnClose)
+        headerRow.addView(txt); headerRow.addView(btnMin); headerRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams((4 * d).toInt(), 1) }); headerRow.addView(btnClose)
 
-        val row1 = LinearLayout(this)
-        val btnF = Button(this).apply { text = "งาน: ทั้งหมด"; textSize = 10f; setOnClickListener { fIdx = (fIdx + 1) % 3; AutoCallState.filterMode = jobTypes[fIdx]; text = "งาน: ${jobTypes[fIdx]}" } }
-        val btnS = Button(this).apply { text = "ซิม: ปกติ"; textSize = 10f; setOnClickListener { sIdx = (sIdx + 1) % 3; AutoCallState.simMode = sims[sIdx]; text = "ซิม: ${sims[sIdx]}" } }
-        row1.addView(btnF); row1.addView(btnS)
+        val row1 = LinearLayout(this).apply {
+            addView(miniBtn("งาน: ทั้งหมด").apply { setOnClickListener { fIdx = (fIdx + 1) % 3; AutoCallState.filterMode = jobTypes[fIdx]; text = "งาน: ${jobTypes[fIdx]}" } })
+            addView(miniBtn("ซิม: ปกติ").apply { setOnClickListener { sIdx = (sIdx + 1) % 3; AutoCallState.simMode = sims[sIdx]; text = "ซิม: ${sims[sIdx]}" } })
+        }
+        val row2 = LinearLayout(this).apply {
+            addView(miniBtn("ตัด: 5 วิ").apply { setOnClickListener { tIdx = (tIdx + 1) % 4; AutoCallState.hangupDelayMs = timers[tIdx]; text = "ตัด: ${timerLabels[tIdx]}" } })
+            addView(miniBtn("พัก: 1.5วิ").apply { setOnClickListener { cIdx = (cIdx + 1) % 4; AutoCallState.cooldownMs = cooldowns[cIdx]; text = "พัก: ${cooldownLabels[cIdx]}" } })
+        }
+        val row3 = LinearLayout(this).apply {
+            addView(miniBtn("🔊 ลำโพง: เปิด").apply { setOnClickListener { AutoCallState.autoSpeaker = !AutoCallState.autoSpeaker; text = if (AutoCallState.autoSpeaker) "🔊 ลำโพง: เปิด" else "🔇 ลำโพง: ปิด" } })
+            addView(miniBtn("↺ ล้าง", "#263238", "#80CBC4").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); txt.text = "⠿ V16 โทร:0 ข้าม:0 "; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } })
+        }
 
-        val row2 = LinearLayout(this)
-        val btnT = Button(this).apply { text = "ตัด: 5 วิ"; textSize = 10f; setOnClickListener { tIdx = (tIdx + 1) % 4; AutoCallState.hangupDelayMs = timers[tIdx]; text = "ตัด: ${timerLabels[tIdx]}" } }
-        val btnC = Button(this).apply { text = "พัก: 1.5วิ"; textSize = 10f; setOnClickListener { cIdx = (cIdx + 1) % 4; AutoCallState.cooldownMs = cooldowns[cIdx]; text = "พัก: ${cooldownLabels[cIdx]}" } }
-        row2.addView(btnT); row2.addView(btnC)
-
-        val row3 = LinearLayout(this)
-        val btnSpk = Button(this).apply { text = "🔊 ลำโพง: เปิด"; textSize = 10f; setOnClickListener { AutoCallState.autoSpeaker = !AutoCallState.autoSpeaker; text = if (AutoCallState.autoSpeaker) "🔊 ลำโพง: เปิด" else "🔇 ลำโพง: ปิด" } }
-        val btnClr = Button(this).apply { text = "↺ ล้าง"; textSize = 10f; setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); txt.text = "⠿ Auto Call V8 (0)  "; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } }
-        row3.addView(btnSpk); row3.addView(btnClr)
+        val flag = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+        val p = WindowManager.LayoutParams(-2, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = 30; y = 180 }
 
         val btnGo = Button(this).apply {
-            text = "▶ เริ่มโทร"; textSize = 12f; setBackgroundColor(Color.parseColor("#E53935")); setTextColor(Color.WHITE)
+            text = "▶ เริ่มโทร"; textSize = 12f; isAllCaps = false; setTypeface(null, Typeface.BOLD); background = pill("#E53935", 10f); setTextColor(Color.WHITE)
+            minHeight = 0; minimumHeight = 0; setPadding((12 * d).toInt(), (9 * d).toInt(), (12 * d).toInt(), (9 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins((3 * d).toInt(), (5 * d).toInt(), (3 * d).toInt(), (2 * d).toInt()) }
             setOnClickListener {
+                if (!AutoCallState.isAuthorized) { Toast.makeText(this@FloatingControlService, "กรุณาล็อกอินในแอปหลักก่อน", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
                 AutoCallState.isRunning = !AutoCallState.isRunning; AutoCallState.emptyScrollCount = 0
+                if (AutoCallState.isRunning) p.flags = p.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else p.flags = p.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+                wm.updateViewLayout(rootContainer, p)
                 text = if (AutoCallState.isRunning) "⏸ หยุดโทร" else "▶ เริ่มโทร"
-                val col = if (AutoCallState.isRunning) Color.parseColor("#43A047") else Color.parseColor("#E53935")
-                setBackgroundColor(col); miniBubble.setBackgroundColor(col)
+                val col = if (AutoCallState.isRunning) "#43A047" else "#E53935"
+                background = pill(col, 10f); miniBubble.background = pill(col, 28f, "#FFFFFF")
             }
         }
 
         fullPanel.addView(headerRow); fullPanel.addView(row1); fullPanel.addView(row2); fullPanel.addView(row3); fullPanel.addView(btnGo)
         rootContainer.addView(miniBubble); rootContainer.addView(fullPanel)
 
-        val flag = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val p = WindowManager.LayoutParams(-2, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = 30; y = 180 }
-
         txt.setOnTouchListener(makeDrag(p, false)); miniBubble.setOnTouchListener(makeDrag(p, true))
-        AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ Auto Call V8 ($c)  " } }
-        AutoCallState.onAutoStop = { r -> btnGo.post { btnGo.text = "▶ เริ่มโทร"; btnGo.setBackgroundColor(Color.parseColor("#E53935")); miniBubble.setBackgroundColor(Color.parseColor("#E53935")); Toast.makeText(this, r, Toast.LENGTH_LONG).show() } }
+        AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ V16 โทร:$c ข้าม:${AutoCallState.skippedCount} " } }
+        AutoCallState.onAutoStop = { r -> btnGo.post { btnGo.text = "▶ เริ่มโทร"; btnGo.background = pill("#E53935", 10f); miniBubble.background = pill("#E53935", 28f, "#FFFFFF"); Toast.makeText(this, r, Toast.LENGTH_LONG).show() } }
         wm.addView(rootContainer, p)
     }
 
@@ -116,12 +137,13 @@ class FloatingControlService : Service() {
 }
 
 object AutoCallState {
-    var isRunning = false; var isCallingNow = false; var autoSpeaker = true
-    var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L; var emptyScrollCount = 0
+    var isRunning = false; var isCallingNow = false; var isAuthorized = false; var autoSpeaker = true
+    var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L
+    var emptyScrollCount = 0; var skippedCount = 0
     val calledItems = java.util.HashSet<String>()
     var onUpdate: ((Int) -> Unit)? = null; var onAutoStop: ((String) -> Unit)? = null
 
     fun loadHistory(ctx: Context) { calledItems.clear(); calledItems.addAll(ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getStringSet("called", emptySet()) ?: emptySet()) }
     fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", java.util.HashSet(calledItems)).apply() }
-    fun clearHistory(ctx: Context) { calledItems.clear(); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().remove("called").apply() }
+    fun clearHistory(ctx: Context) { calledItems.clear(); skippedCount = 0; ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().remove("called").apply() }
 }
