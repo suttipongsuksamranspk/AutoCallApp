@@ -92,7 +92,7 @@ class FloatingControlService : Service() {
         rootContainer.addView(miniBubble); rootContainer.addView(fullPanel)
 
         val flag = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val p = WindowManager.LayoutParams(-2, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = 30; y = 200 }
+        val p = WindowManager.LayoutParams(-2, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; x = 30; y = 180 }
 
         txt.setOnTouchListener(makeDrag(p, false)); miniBubble.setOnTouchListener(makeDrag(p, true))
         AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ Auto Call V8 ($c)  " } }
@@ -118,10 +118,10 @@ class FloatingControlService : Service() {
 object AutoCallState {
     var isRunning = false; var isCallingNow = false; var autoSpeaker = true
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L; var emptyScrollCount = 0
-    val calledItems = HashSet<String>()
+    val calledItems = java.util.HashSet<String>()
     var onUpdate: ((Int) -> Unit)? = null; var onAutoStop: ((String) -> Unit)? = null
 
     fun loadHistory(ctx: Context) { calledItems.clear(); calledItems.addAll(ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getStringSet("called", emptySet()) ?: emptySet()) }
-    fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", HashSet(calledItems)).apply() }
+    fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", java.util.HashSet(calledItems)).apply() }
     fun clearHistory(ctx: Context) { calledItems.clear(); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().remove("called").apply() }
 }
