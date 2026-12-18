@@ -206,18 +206,15 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     private fun returnToWorkApp() {
-        performGlobalAction(GLOBAL_ACTION_BACK)
-        handler.postDelayed({
-            val cur = rootInActiveWindow?.packageName?.toString() ?: ""
-            if (cur != lastWorkAppPackage && !lastWorkAppPackage.isNullOrEmpty()) {
-                try {
-                    packageManager.getLaunchIntentForPackage(lastWorkAppPackage!!)?.apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                        startActivity(this)
-                    }
-                } catch (_: Exception) {}
-            }
-        }, 350L)
+        val cur = rootInActiveWindow?.packageName?.toString() ?: ""
+        if (cur != lastWorkAppPackage && !lastWorkAppPackage.isNullOrEmpty()) {
+            try {
+                packageManager.getLaunchIntentForPackage(lastWorkAppPackage!!)?.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    startActivity(this)
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     private fun hasText(n: AccessibilityNodeInfo, q: String): Boolean {
