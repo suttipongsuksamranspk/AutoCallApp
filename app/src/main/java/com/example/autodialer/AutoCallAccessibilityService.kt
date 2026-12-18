@@ -269,9 +269,9 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun scroll() {
         val dm = resources.displayMetrics
         val p = Path()
-        p.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.72f)
-        p.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.35f)
-        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 280)).build(), null, null)
+        p.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.65f)
+        p.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.46f)
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 350)).build(), null, null)
     }
 
     @Suppress("DEPRECATION")
