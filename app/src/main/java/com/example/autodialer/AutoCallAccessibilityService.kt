@@ -78,6 +78,10 @@ class AutoCallAccessibilityService : AccessibilityService() {
             if (tel.callState != TelephonyManager.CALL_STATE_IDLE) return
         } catch (_: Exception) {}
 
+        if (hasText(root, "รายละเอียดพัสดุ") || hasText(root, "ข้อมูลพัสดุ") || hasText(root, "รายละเอียดงาน")) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            return
+        }
         if (!scanCallButton(root)) {
             AutoCallState.isCallingNow = true
             handler.postDelayed({
@@ -115,7 +119,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val t = n.text?.toString() ?: ""
             val d = n.contentDescription?.toString() ?: ""
             val isTextCall = (t.contains("โทร") || d.contains("โทร") || d.contains("Call", true)) && n.isClickable
-            val isRightIcon = r.left >= minRight && r.width() in 45..165 && r.height() in 45..165 &&
+            val isRightIcon = r.left >= minRight && r.right >= (dm.widthPixels * 0.91f).toInt() && r.width() in 45..165 && r.height() in 45..165 &&
                 (n.isClickable || (n.parent?.isClickable == true) || n.className?.contains("Image") == true)
 
             if (isTextCall || isRightIcon) {
@@ -140,11 +144,8 @@ class AutoCallAccessibilityService : AccessibilityService() {
                 AutoCallState.addHistory(this, key)
                 AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
 
-                val clicked = n.performAction(AccessibilityNodeInfo.ACTION_CLICK) || (n.parent?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
-                if (!clicked) {
-                    val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
-                    dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 70)).build(), null, null)
-                }
+                val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
+                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 75)).build(), null, null)
 
                 val task = Runnable { hangupAndVerify() }
                 hangupRunnable = task
