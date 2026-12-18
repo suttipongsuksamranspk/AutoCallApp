@@ -78,7 +78,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             if (tel.callState != TelephonyManager.CALL_STATE_IDLE) return
         } catch (_: Exception) {}
 
-        if (hasText(root, "รายละเอียดพัสดุ") || hasText(root, "ข้อมูลพัสดุ") || hasText(root, "รายละเอียดงาน")) {
+        if (hasText(root, "รายละเอียดพัสดุ") || hasText(root, "ข้อมูลพัสดุ") || hasText(root, "รายละเอียดงาน") || hasText(root, "ข้อมูลผู้รับ") || hasText(root, "สถานะพัสดุ")) {
             performGlobalAction(GLOBAL_ACTION_BACK)
             return
         }
@@ -119,7 +119,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val t = n.text?.toString() ?: ""
             val d = n.contentDescription?.toString() ?: ""
             val isTextCall = (t.contains("โทร") || d.contains("โทร") || d.contains("Call", true)) && n.isClickable
-            val isRightIcon = r.left >= minRight && r.right >= (dm.widthPixels * 0.91f).toInt() && r.width() in 45..165 && r.height() in 45..165 &&
+            val isRightIcon = r.centerX() >= (dm.widthPixels * 0.85f).toInt() && r.width() in 45..165 && r.height() in 45..165 &&
                 (n.isClickable || (n.parent?.isClickable == true) || n.className?.contains("Image") == true)
 
             if (isTextCall || isRightIcon) {
@@ -144,7 +144,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
                 AutoCallState.addHistory(this, key)
                 AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
 
-                val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
+                val path = Path(); path.moveTo(dm.widthPixels * 0.908f, r.exactCenterY())
                 dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 75)).build(), null, null)
 
                 val task = Runnable { hangupAndVerify() }
@@ -227,7 +227,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun collect(n: AccessibilityNodeInfo, l: ArrayList<AccessibilityNodeInfo>) { l.add(n); for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, l) } }
     private fun collectClickables(n: AccessibilityNodeInfo, l: ArrayList<AccessibilityNodeInfo>) { if (n.isClickable) l.add(n); for (i in 0 until n.childCount) n.getChild(i)?.let { collectClickables(it, l) } }
     private fun readAll(n: AccessibilityNodeInfo, l: ArrayList<String>) { n.text?.toString()?.trim()?.let { if (it.isNotEmpty()) l.add(it) }; for (i in 0 until n.childCount) n.getChild(i)?.let { readAll(it, l) } }
-    private fun scroll() { val dm = resources.displayMetrics; val p = Path(); p.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.75f); p.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.30f); dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 400)).build(), null, null) }
+    private fun scroll() { val dm = resources.displayMetrics; val p = Path(); p.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.75f); p.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.30f); dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 260)).build(), null, null) }
     private fun playBeep() { try { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100).startTone(ToneGenerator.TONE_PROP_BEEP2, 500) } catch (_: Exception) {} }
     override fun onInterrupt() { AutoCallState.isRunning = false }
 }
