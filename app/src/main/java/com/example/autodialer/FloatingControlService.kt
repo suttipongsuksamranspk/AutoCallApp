@@ -68,7 +68,7 @@ class FloatingControlService : Service() {
         }
 
         val headerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (4 * d).toInt()) }
-        val txt = TextView(this).apply { text = "⠿ V16 โทร:${AutoCallState.calledItems.size} ข้าม:${AutoCallState.skippedCount} "; setTextColor(Color.parseColor("#FFD54F")); setTypeface(null, Typeface.BOLD); textSize = 11f }
+        val txt = TextView(this).apply { text = "⠿ V17 โทร:${AutoCallState.calledItems.size} ข้าม:${AutoCallState.skippedCount} "; setTextColor(Color.parseColor("#FFD54F")); setTypeface(null, Typeface.BOLD); textSize = 11f }
         val btnMin = Button(this).apply {
             text = "—"; textSize = 11f; background = pill("#333333", 8f); setTextColor(Color.WHITE); minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
             setPadding((10 * d).toInt(), (4 * d).toInt(), (10 * d).toInt(), (4 * d).toInt())
@@ -91,7 +91,7 @@ class FloatingControlService : Service() {
         }
         val row3 = LinearLayout(this).apply {
             addView(miniBtn("🔊 ลำโพง: เปิด").apply { setOnClickListener { AutoCallState.autoSpeaker = !AutoCallState.autoSpeaker; text = if (AutoCallState.autoSpeaker) "🔊 ลำโพง: เปิด" else "🔇 ลำโพง: ปิด" } })
-            addView(miniBtn("↺ ล้าง", "#263238", "#80CBC4").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); txt.text = "⠿ V16 โทร:0 ข้าม:0 "; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } })
+            addView(miniBtn("↺ ล้าง", "#263238", "#80CBC4").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); txt.text = "⠿ V17 โทร:0 ข้าม:0 "; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } })
         }
 
         val flag = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
@@ -116,7 +116,7 @@ class FloatingControlService : Service() {
         rootContainer.addView(miniBubble); rootContainer.addView(fullPanel)
 
         txt.setOnTouchListener(makeDrag(p, false)); miniBubble.setOnTouchListener(makeDrag(p, true))
-        AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ V16 โทร:$c ข้าม:${AutoCallState.skippedCount} " } }
+        AutoCallState.onUpdate = { c -> txt.post { txt.text = "⠿ V17 โทร:$c ข้าม:${AutoCallState.skippedCount} " } }
         AutoCallState.onAutoStop = { r -> btnGo.post { btnGo.text = "▶ เริ่มโทร"; btnGo.background = pill("#E53935", 10f); miniBubble.background = pill("#E53935", 28f, "#FFFFFF"); Toast.makeText(this, r, Toast.LENGTH_LONG).show() } }
         wm.addView(rootContainer, p)
     }
