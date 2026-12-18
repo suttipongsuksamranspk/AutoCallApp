@@ -24,6 +24,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private var lastWorkAppPackage: String? = null
     private var hangupRunnable: Runnable? = null
     private var callStartTimeMs = 0L
+    private var lastSignTimeMs = 0L
 
     private val heartbeat = object : Runnable {
         override fun run() {
@@ -74,6 +75,14 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
         if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
             if (handleSimDialog(root, AutoCallState.simMode)) return
+        }
+
+        if (AutoCallState.autoSign && (System.currentTimeMillis() - lastSignTimeMs > 3000L)) {
+            if (hasText(root, "ลายเซ็น") || hasText(root, "เซ็นชื่อ") || hasText(root, "ลงลายมือชื่อ") || hasText(root, "Signature")) {
+                lastSignTimeMs = System.currentTimeMillis()
+                handler.postDelayed({ performAutoSign() }, 450L)
+                return
+            }
         }
 
         if (AutoCallState.isRunning && !AutoCallState.isCallingNow) {
