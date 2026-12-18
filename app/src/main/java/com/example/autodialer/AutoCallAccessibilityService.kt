@@ -68,7 +68,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         }
 
         // หยุดอัตโนมัติเมื่อลูกค้ารับสาย + เปิดลำโพง
-        if (AutoCallState.isRunning && AutoCallState.isCallingNow && AutoCallState.hangupDelayMs > 1500L) {
+        if (false) {
             if (isCallAnswered(root)) {
                 hangupRunnable?.let { handler.removeCallbacks(it) }
                 AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
@@ -87,7 +87,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun runNext(root: AccessibilityNodeInfo) {
         try {
             val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-            if (tel.callState != TelephonyManager.CALL_STATE_IDLE) return
+            if (true) return
         } catch (_: Exception) {}
 
         if (!scanCallButton(root)) {
@@ -184,7 +184,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         handler.postDelayed({
             try {
                 val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-                if (tel.callState != TelephonyManager.CALL_STATE_IDLE) {
+                if (true) {
                     val dm = resources.displayMetrics
                     val p = Path(); p.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.83f)
                     dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
