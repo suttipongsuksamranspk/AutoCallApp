@@ -20,12 +20,16 @@ import android.widget.Toast
 
 class FloatingControlService : Service() {
     private lateinit var wm: WindowManager
-    private lateinit var rootPanel: LinearLayout
-    private var tIdx = 2; private var sIdx = 0
+    private lateinit var rootContainer: LinearLayout
+    private lateinit var dockPanel: LinearLayout
+    private lateinit var miniBubble: TextView
+    private var tIdx = 2; private var sIdx = 0; private var cIdx = 2
 
     private val timers = longArrayOf(1500L, 3000L, 5000L, 8000L)
     private val timerLabels = arrayOf("1.5วิ", "3วิ", "5วิ", "8วิ")
     private val sims = arrayOf("ปกติ", "ซิม 1", "ซิม 2")
+    private val cooldowns = longArrayOf(300L, 800L, 1500L, 3000L)
+    private val cooldownLabels = arrayOf("0.3วิ", "0.8วิ", "1.5วิ", "3วิ")
 
     private fun box(bg: String, r: Float, st: String? = null) = GradientDrawable().apply {
         val d = resources.displayMetrics.density
@@ -40,126 +44,165 @@ class FloatingControlService : Service() {
         val d = resources.displayMetrics.density
         AutoCallState.loadHistory(this)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-
         val dm = resources.displayMetrics
-        val panelWidth = (dm.widthPixels * 0.92f).toInt()
+        val panelWidth = (dm.widthPixels * 0.95f).toInt()
 
-        rootPanel = LinearLayout(this).apply {
+        rootContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        miniBubble = TextView(this).apply {
+            text = "📞 ${AutoCallState.calledItems.size}"; textSize = 13f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+            background = box("#1E222A", 24f, "#3B82F6"); setTextColor(Color.WHITE)
+            setPadding((16 * d).toInt(), (11 * d).toInt(), (16 * d).toInt(), (11 * d).toInt())
+            visibility = View.GONE
+        }
+
+        dockPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = box("#F222262E", 16f, "#3A404D")
-            setPadding((14 * d).toInt(), (12 * d).toInt(), (14 * d).toInt(), (14 * d).toInt())
+            background = box("#F51B1F27", 18f, "#3B4252")
+            setPadding((12 * d).toInt(), (11 * d).toInt(), (12 * d).toInt(), (13 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(panelWidth, -2)
         }
 
-        // แถวที่ 1: จุดลาก + สถานะ + ยอดนับ
-        val topRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val dragHandle = TextView(this).apply { text = "⋮  "; textSize = 18f; setTextColor(Color.parseColor("#8A93A2")); setTypeface(null, Typeface.BOLD) }
-        val statusDot = TextView(this).apply { text = "● "; textSize = 14f; setTextColor(Color.parseColor("#8A93A2")) }
-        val statusTxt = TextView(this).apply { text = "พร้อมทำงาน • ซิม:${AutoCallState.simMode} • ตัด:5วิ"; textSize = 12f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD); maxLines = 1 }
-        topRow.addView(dragHandle); topRow.addView(statusDot); topRow.addView(statusTxt)
+        // แถวที่ 1: จุดลาก + สถานะ + ยอดโทร/ข้าม
+        val topRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (8 * d).toInt()) }
+        val dragHandle = TextView(this).apply { text = "⋮ "; textSize = 18f; setTextColor(Color.parseColor("#8A93A2")); setTypeface(null, Typeface.BOLD) }
+        val statusDot = TextView(this).apply { text = "● "; textSize = 13f; setTextColor(Color.parseColor("#8A93A2")) }
+        val statusTxt = TextView(this).apply { text = "พร้อมรันงาน"; textSize = 12f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        val subTxt = TextView(this).apply { text = "โทร ${AutoCallState.calledItems.size} • ข้าม ${AutoCallState.skippedCount}"; textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#FBBF24")) }
+        topRow.addView(dragHandle); topRow.addView(statusDot); topRow.addView(statusTxt); topRow.addView(subTxt)
 
-        val subTxt = TextView(this).apply {
-            text = "โทรแล้ว ${AutoCallState.calledItems.size} รายการ • ข้าม ${AutoCallState.skippedCount}"
-            textSize = 11f; setTextColor(Color.parseColor("#A0A8B8"))
-            setPadding((18 * d).toInt(), (2 * d).toInt(), 0, (10 * d).toInt())
+        // แถวที่ 2: ปุ่มตั้งค่าด่วน 4 ปุ่ม (ซิม / เวลาตัด / เวลาพัก / ล้างยอด)
+        val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (8 * d).toInt()) } }
+        fun chipBtn(label: String, bg: String = "#2B303B"): Button = Button(this).apply {
+            text = label; textSize = 10f; isAllCaps = false; setTypeface(null, Typeface.BOLD)
+            background = box(bg, 8f, "#475569"); setTextColor(Color.parseColor("#F1F5F9"))
+            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+            setPadding((4 * d).toInt(), (7 * d).toInt(), (4 * d).toInt(), (7 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((2 * d).toInt(), 0, (2 * d).toInt(), 0) }
         }
 
-        // แถวที่ 2: ปุ่มเลือกประเภทงาน 3 ปุ่ม (non COD / COD / ทั้งหมด)
-        val tabRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (10 * d).toInt()) } }
+        val btnSimChip = chipBtn("ซิม: ปกติ").apply { setOnClickListener { sIdx = (sIdx + 1) % 3; AutoCallState.simMode = sims[sIdx]; text = "ซิม: ${sims[sIdx]}"; background = box(if (sIdx > 0) "#1D4ED8" else "#2B303B", 8f, "#475569") } }
+        val btnTimeChip = chipBtn("ตัด: 5วิ").apply { setOnClickListener { tIdx = (tIdx + 1) % 4; AutoCallState.hangupDelayMs = timers[tIdx]; text = "ตัด: ${timerLabels[tIdx]}" } }
+        val btnCoolChip = chipBtn("พัก: 1.5วิ").apply { setOnClickListener { cIdx = (cIdx + 1) % 4; AutoCallState.cooldownMs = cooldowns[cIdx]; text = "พัก: ${cooldownLabels[cIdx]}" } }
+        val btnClearChip = chipBtn("↺ ล้าง", "#3F2323").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); subTxt.text = "โทร 0 • ข้าม 0"; miniBubble.text = "📞 0"; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } }
+        chipRow.addView(btnSimChip); chipRow.addView(btnTimeChip); chipRow.addView(btnCoolChip); chipRow.addView(btnClearChip)
+
+        // แถวที่ 3: ปุ่มเลือกประเภทงาน 3 ปุ่ม (non COD / COD / ทั้งหมด)
+        val tabRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (8 * d).toInt()) } }
         fun makeTab(label: String): Button = Button(this).apply {
             text = label; textSize = 12f; isAllCaps = false; setTypeface(null, Typeface.BOLD)
-            minHeight = 0; minimumHeight = 0; setPadding(0, (9 * d).toInt(), 0, (9 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((3 * d).toInt(), 0, (3 * d).toInt(), 0) }
+            minHeight = 0; minimumHeight = 0; setPadding(0, (8 * d).toInt(), 0, (8 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((2 * d).toInt(), 0, (2 * d).toInt(), 0) }
         }
-        val btnNonCod = makeTab("non COD")
-        val btnCod = makeTab("COD")
-        val btnAll = makeTab("ทั้งหมด")
+        val btnNonCod = makeTab("non COD"); val btnCod = makeTab("COD"); val btnAll = makeTab("ทั้งหมด")
 
         fun updateTabs(mode: String) {
             AutoCallState.filterMode = mode
-            btnNonCod.background = box(if (mode == "Non-COD") "#2563EB" else "#323741", 10f)
-            btnNonCod.setTextColor(if (mode == "Non-COD") Color.WHITE else Color.parseColor("#CBD5E1"))
-            btnCod.background = box(if (mode == "COD") "#2563EB" else "#323741", 10f)
-            btnCod.setTextColor(if (mode == "COD") Color.WHITE else Color.parseColor("#CBD5E1"))
-            btnAll.background = box(if (mode == "ทั้งหมด") "#2563EB" else "#323741", 10f)
-            btnAll.setTextColor(if (mode == "ทั้งหมด") Color.WHITE else Color.parseColor("#CBD5E1"))
+            btnNonCod.background = box(if (mode == "Non-COD") "#2563EB" else "#2B303B", 9f); btnNonCod.setTextColor(if (mode == "Non-COD") Color.WHITE else Color.parseColor("#CBD5E1"))
+            btnCod.background = box(if (mode == "COD") "#2563EB" else "#2B303B", 9f); btnCod.setTextColor(if (mode == "COD") Color.WHITE else Color.parseColor("#CBD5E1"))
+            btnAll.background = box(if (mode == "ทั้งหมด") "#2563EB" else "#2B303B", 9f); btnAll.setTextColor(if (mode == "ทั้งหมด") Color.WHITE else Color.parseColor("#CBD5E1"))
         }
         updateTabs(AutoCallState.filterMode)
-        btnNonCod.setOnClickListener { updateTabs("Non-COD") }
-        btnCod.setOnClickListener { updateTabs("COD") }
-        btnAll.setOnClickListener { updateTabs("ทั้งหมด") }
+        btnNonCod.setOnClickListener { updateTabs("Non-COD") }; btnCod.setOnClickListener { updateTabs("COD") }; btnAll.setOnClickListener { updateTabs("ทั้งหมด") }
         tabRow.addView(btnNonCod); tabRow.addView(btnCod); tabRow.addView(btnAll)
 
-        // แถวที่ 3: ปุ่มคำสั่งหลัก 4 ปุ่มสีขาวขอบมนตามตัวอย่าง
+        // แถวที่ 4: ปุ่มคำสั่งหลัก 4 ปุ่มสีขาวขอบมน (เริ่มโทร / หยุด / ย่อหน้าต่าง / ปิดถาวร)
         val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun makeWhiteBtn(label: String): Button = Button(this).apply {
-            text = label; textSize = 12f; isAllCaps = false; setTypeface(null, Typeface.BOLD)
-            background = box("#F8FAFC", 10f); setTextColor(Color.parseColor("#1E293B"))
-            minHeight = 0; minimumHeight = 0; setPadding(0, (11 * d).toInt(), 0, (11 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((3 * d).toInt(), 0, (3 * d).toInt(), 0) }
+            text = label; textSize = 11f; isAllCaps = false; setTypeface(null, Typeface.BOLD)
+            background = box("#F8FAFC", 9f); setTextColor(Color.parseColor("#0F172A"))
+            minHeight = 0; minimumHeight = 0; setPadding(0, (10 * d).toInt(), 0, (10 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((2 * d).toInt(), 0, (2 * d).toInt(), 0) }
         }
 
-        val btnStart = makeWhiteBtn("เริ่มโทร")
-        val btnOpt = makeWhiteBtn("ซิม/เวลา")
-        val btnStop = makeWhiteBtn("หยุด")
-        val btnClose = makeWhiteBtn("ปิดหน้าต่าง")
+        val btnStart = makeWhiteBtn("▶ เริ่มโทร")
+        val btnStop = makeWhiteBtn("⏸ หยุด")
+        val btnMin = makeWhiteBtn("ย่อหน้าต่าง")
+        val btnClose = makeWhiteBtn("ปิดถาวร")
 
         val flag = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val p = WindowManager.LayoutParams(panelWidth, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; x = 0; y = (24 * d).toInt()
+        val p = WindowManager.LayoutParams(-2, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; x = 0; y = (20 * d).toInt()
         }
 
         btnStart.setOnClickListener {
             val authKey = getSharedPreferences("AutoCallAuth", Context.MODE_PRIVATE).getString("saved_key", "") ?: ""
             if (!AutoCallState.isAuthorized && authKey.isEmpty()) { Toast.makeText(this, "กรุณาล็อกอินในแอปหลักก่อน", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
             AutoCallState.isAuthorized = true; AutoCallState.isRunning = true; AutoCallState.emptyScrollCount = 0
-            p.flags = p.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; wm.updateViewLayout(rootPanel, p)
-            statusDot.setTextColor(Color.parseColor("#22C55E"))
-            statusTxt.text = "กำลังรันโทร • ซิม:${AutoCallState.simMode} • ตัด:${timerLabels[tIdx]}"
-            btnStart.background = box("#22C55E", 10f); btnStart.setTextColor(Color.WHITE)
-        }
-
-        btnOpt.setOnClickListener {
-            sIdx = (sIdx + 1) % 3
-            if (sIdx == 0) tIdx = (tIdx + 1) % 4
-            AutoCallState.simMode = sims[sIdx]; AutoCallState.hangupDelayMs = timers[tIdx]
-            statusTxt.text = "${if (AutoCallState.isRunning) "กำลังรันโทร" else "พร้อมทำงาน"} • ซิม:${sims[sIdx]} • ตัด:${timerLabels[tIdx]}"
+            p.flags = p.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; wm.updateViewLayout(rootContainer, p)
+            statusDot.setTextColor(Color.parseColor("#22C55E")); statusTxt.text = "กำลังรันโทร..."
+            btnStart.background = box("#16A34A", 9f); btnStart.setTextColor(Color.WHITE)
+            miniBubble.background = box("#16A34A", 24f, "#FFFFFF")
         }
 
         btnStop.setOnClickListener {
             AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
-            p.flags = p.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv(); wm.updateViewLayout(rootPanel, p)
-            statusDot.setTextColor(Color.parseColor("#8A93A2"))
-            statusTxt.text = "หยุดพักชั่วคราว • ซิม:${AutoCallState.simMode} • ตัด:${timerLabels[tIdx]}"
-            btnStart.background = box("#F8FAFC", 10f); btnStart.setTextColor(Color.parseColor("#1E293B"))
+            p.flags = p.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv(); wm.updateViewLayout(rootContainer, p)
+            statusDot.setTextColor(Color.parseColor("#8A93A2")); statusTxt.text = "หยุดพักชั่วคราว"
+            btnStart.background = box("#F8FAFC", 9f); btnStart.setTextColor(Color.parseColor("#0F172A"))
+            miniBubble.background = box("#1E222A", 24f, "#3B82F6")
+        }
+
+        btnMin.setOnClickListener {
+            dockPanel.visibility = View.GONE
+            miniBubble.visibility = View.VISIBLE
+            p.gravity = Gravity.CENTER_VERTICAL or Gravity.END
+            p.x = (12 * d).toInt(); p.y = 0
+            wm.updateViewLayout(rootContainer, p)
         }
 
         btnClose.setOnClickListener { AutoCallState.isRunning = false; AutoCallState.isCallingNow = false; stopSelf() }
 
-        actionRow.addView(btnStart); actionRow.addView(btnOpt); actionRow.addView(btnStop); actionRow.addView(btnClose)
-        rootPanel.addView(topRow); rootPanel.addView(subTxt); rootPanel.addView(tabRow); rootPanel.addView(actionRow)
+        actionRow.addView(btnStart); actionRow.addView(btnStop); actionRow.addView(btnMin); actionRow.addView(btnClose)
+        dockPanel.addView(topRow); dockPanel.addView(chipRow); dockPanel.addView(tabRow); dockPanel.addView(actionRow)
+        rootContainer.addView(miniBubble); rootContainer.addView(dockPanel)
 
         topRow.setOnTouchListener(object : View.OnTouchListener {
             var iy = 0; var ty = 0f
             override fun onTouch(v: View, e: MotionEvent): Boolean {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> { iy = p.y; ty = e.rawY; return true }
-                    MotionEvent.ACTION_MOVE -> { p.y = iy - (e.rawY - ty).toInt(); wm.updateViewLayout(rootPanel, p); return true }
+                    MotionEvent.ACTION_MOVE -> { p.y = iy - (e.rawY - ty).toInt(); wm.updateViewLayout(rootContainer, p); return true }
                 }
                 return false
             }
         })
 
-        AutoCallState.onUpdate = { c -> subTxt.post { subTxt.text = "โทรแล้ว $c รายการ • ข้าม ${AutoCallState.skippedCount}" } }
+        miniBubble.setOnTouchListener(object : View.OnTouchListener {
+            var ix = 0; var iy = 0; var tx = 0f; var ty = 0f; var moved = false
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> { ix = p.x; iy = p.y; tx = e.rawX; ty = e.rawY; moved = false; return true }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (tx - e.rawX).toInt(); val dy = (e.rawY - ty).toInt()
+                        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) moved = true
+                        p.x = ix + dx; p.y = iy + dy; wm.updateViewLayout(rootContainer, p); return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!moved) {
+                            miniBubble.visibility = View.GONE; dockPanel.visibility = View.VISIBLE
+                            p.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; p.x = 0; p.y = (20 * d).toInt()
+                            wm.updateViewLayout(rootContainer, p)
+                        }
+                        return true
+                    }
+                }
+                return false
+            }
+        })
+
+        AutoCallState.onUpdate = { c -> subTxt.post { subTxt.text = "โทร $c • ข้าม ${AutoCallState.skippedCount}"; miniBubble.text = "📞 $c" } }
         AutoCallState.onAutoStop = { r ->
             btnStart.post {
                 statusDot.setTextColor(Color.parseColor("#8A93A2")); statusTxt.text = r
-                btnStart.background = box("#F8FAFC", 10f); btnStart.setTextColor(Color.parseColor("#1E293B"))
+                btnStart.background = box("#F8FAFC", 9f); btnStart.setTextColor(Color.parseColor("#0F172A"))
+                miniBubble.background = box("#1E222A", 24f, "#3B82F6")
             }
         }
-        wm.addView(rootPanel, p)
+        wm.addView(rootContainer, p)
     }
 
-    override fun onDestroy() { super.onDestroy(); if (::rootPanel.isInitialized) wm.removeView(rootPanel) }
+    override fun onDestroy() { super.onDestroy(); if (::rootContainer.isInitialized) wm.removeView(rootContainer) }
 }
 
 object AutoCallState {
