@@ -75,14 +75,6 @@ class FloatingControlService : Service() {
 
         val row3 = LinearLayout(this)
         val btnSpk = Button(this).apply { text = "🔊 ลำโพง: เปิด"; textSize = 10f; setOnClickListener { AutoCallState.autoSpeaker = !AutoCallState.autoSpeaker; text = if (AutoCallState.autoSpeaker) "🔊 ลำโพง: เปิด" else "🔇 ลำโพง: ปิด" } }
-        val btnSpk = Button(this)
-        btnSpk.text = "🔊 ลำโพง"
-        btnSpk.textSize = 10f
-        btnSpk.setOnClickListener {
-            AutoCallState.autoSpeaker = !AutoCallState.autoSpeaker
-            btnSpk.text = if (AutoCallState.autoSpeaker) "🔊 ลำโพง" else "🔇 ปิดลำโพง"
-        }
-        row3.addView(btnSpk)
         val btnClr = Button(this).apply { text = "↺ ล้าง"; textSize = 10f; setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); txt.text = "⠿ Auto Call V8 (0)  "; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } }
         row3.addView(btnSpk); row3.addView(btnClr)
 
@@ -124,14 +116,12 @@ class FloatingControlService : Service() {
 }
 
 object AutoCallState {
-    var isRunning = false; var isCallingNow = false
-    var autoSpeaker = true
-    ; 
+    var isRunning = false; var isCallingNow = false; var autoSpeaker = true
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L; var emptyScrollCount = 0
-    val calledItems = mutableSetOf<String>()
+    val calledItems = HashSet<String>()
     var onUpdate: ((Int) -> Unit)? = null; var onAutoStop: ((String) -> Unit)? = null
 
     fun loadHistory(ctx: Context) { calledItems.clear(); calledItems.addAll(ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getStringSet("called", emptySet()) ?: emptySet()) }
-    fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", calledItems.toSet()).apply() }
+    fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", HashSet(calledItems)).apply() }
     fun clearHistory(ctx: Context) { calledItems.clear(); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().remove("called").apply() }
 }
