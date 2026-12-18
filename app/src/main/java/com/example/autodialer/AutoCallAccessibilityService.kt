@@ -44,9 +44,12 @@ class AutoCallAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: ""
 
+        val isInCallScreen = hasTxt(root, "เพิ่มการโทร") || hasTxt(root, "ปิดเสียง") || hasTxt(root, "พักสาย") || hasTxt(root, "วางสาย") || hasTxt(root, "บันทึก")
+        var callState = TelephonyManager.CALL_STATE_IDLE
         try {
             val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-            if (tel.callState == TelephonyManager.CALL_STATE_RINGING) {
+            callState = tel.callState
+            if (callState == TelephonyManager.CALL_STATE_RINGING) {
                 hangupRunnable?.let { handler.removeCallbacks(it) }
                 AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
                 AutoCallState.onAutoStop?.invoke("มีสายโทรเข้า! หยุดอัตโนมัติ")
@@ -54,13 +57,14 @@ class AutoCallAccessibilityService : AccessibilityService() {
             }
         } catch (_: Exception) {}
 
-        if (pkg.isNotEmpty() && pkg != packageName && !pkg.contains("dialer", true) &&
-            !pkg.contains("telecom", true) && !pkg.contains("incallui", true) &&
+        if (!isInCallScreen && pkg.isNotEmpty() && pkg != packageName &&
+            !pkg.contains("dialer", true) && !pkg.contains("telecom", true) &&
+            !pkg.contains("incallui", true) && !pkg.contains("contacts", true) &&
             !pkg.contains("launcher", true) && !pkg.contains("systemui", true)) {
             lastWorkAppPackage = pkg
         }
 
-        if (AutoCallState.isCallingNow && AutoCallState.hangupDelayMs > 1500L) {
+        if (AutoCallState.isCallingNow && AutoCallState.hangupDelayMs > 1500L && isInCallScreen) {
             if (isAnswered(root)) {
                 hangupRunnable?.let { handler.removeCallbacks(it) }
                 AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
@@ -74,14 +78,9 @@ class AutoCallAccessibilityService : AccessibilityService() {
             if (handleSim(root, AutoCallState.simMode)) return
         }
 
-        if (AutoCallState.isCallingNow) return
+        if (AutoCallState.isCallingNow || isInCallScreen || callState != TelephonyManager.CALL_STATE_IDLE) return
 
-        if (pkg.contains("dialer", true) || pkg.contains("incallui", true)) {
-            performGlobalAction(GLOBAL_ACTION_BACK)
-            return
-        }
-
-        if (!scanJtByTimerRow(root)) {
+        if (!scanJtCard(root)) {
             AutoCallState.isCallingNow = true
             AutoCallState.emptyScrollCount++
             if (AutoCallState.emptyScrollCount >= 4) {
@@ -96,9 +95,9 @@ class AutoCallAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun scanJtByTimerRow(root: AccessibilityNodeInfo): Boolean {
+    private fun scanJtCard(root: AccessibilityNodeInfo): Boolean {
         val dm = resources.displayMetrics
-        val minTopY = (dm.heightPixels * 0.16f).toInt()
+        val minTopY = (dm.heightPixels * 0.15f).toInt()
         val maxBottomY = (dm.heightPixels * 0.87f).toInt()
 
         val all = ArrayList<AccessibilityNodeInfo>()
@@ -113,11 +112,19 @@ class AutoCallAccessibilityService : AccessibilityService() {
             }
         }
 
-        // จับบรรทัดนาฬิกานับถอยหลังสีเขียว (เช่น 37:45:50) หรือคำว่า เกินเวลาที่กำหนด ซึ่งอยู่ระนาบเดียวกับไอคอนโทรศัพท์เป๊ะ
-        val anchorRegex = Regex("^\\d{1,3}:\\d{2}:\\d{2}$")
+        val timerRegex = Regex(".*\\d{1,3}:\\d{2}:\\d{2}.*")
+        val dateRegex = Regex(".*202\\d-\\d{2}-\\d{2}.*")
+
         for ((t, r) in textItems) {
             if (r.top < minTopY || r.bottom > maxBottomY) continue
-            if (t.matches(anchorRegex) || t.contains("เกินเวลาที่กำหนด")) {
+            val isTimer = t.matches(timerRegex) && !t.matches(dateRegex)
+            val isDate = t.matches(dateRegex)
+
+            if (isTimer || isDate) {
+                if (isDate && textItems.any { (ot, or) -> ot.matches(timerRegex) && !ot.matches(dateRegex) && (or.centerY() - r.centerY()) in 10..90 }) {
+                    continue
+                }
+
                 val cardTexts = textItems.filter { (_, tr) ->
                     tr.centerY() in (r.centerY() - 380)..(r.centerY() + 90)
                 }.map { it.first }
@@ -138,9 +145,9 @@ class AutoCallAccessibilityService : AccessibilityService() {
                 AutoCallState.addHistory(this, key)
                 AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
 
-                // พิกัดไอคอนหูโทรศัพท์ฝั่งขวา (X = 91%, Y = ระดับเดียวกับนาฬิกาสีเขียว)
+                // พิกัดกึ่งกลางไอคอนรูปโทรศัพท์ 📞 เป๊ะๆ (X = 91%, Y = ต่ำกว่ากึ่งกลางนาฬิกาสีเขียว 3.5%)
                 val tapX = dm.widthPixels * 0.91f
-                val tapY = r.exactCenterY()
+                val tapY = if (isTimer) (r.exactCenterY() + dm.heightPixels * 0.035f) else (r.exactCenterY() + dm.heightPixels * 0.068f)
                 val path = Path(); path.moveTo(tapX, tapY)
                 dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 80)).build(), null, null)
 
@@ -197,8 +204,8 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun readAll(n: AccessibilityNodeInfo, l: ArrayList<String>) { n.text?.toString()?.trim()?.let { if (it.isNotEmpty()) l.add(it) }; for (i in 0 until n.childCount) n.getChild(i)?.let { readAll(it, l) } }
 
     private fun returnApp() {
-        val cur = rootInActiveWindow?.packageName?.toString() ?: ""
-        if (cur.contains("dialer", true) || cur.contains("incallui", true) || cur.contains("telecom", true)) {
+        val root = rootInActiveWindow
+        if (root != null && (hasTxt(root, "เพิ่มการโทร") || hasTxt(root, "ปิดเสียง") || hasTxt(root, "วางสาย"))) {
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
         handler.postDelayed({
@@ -211,7 +218,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
                     }
                 } catch (_: Exception) {}
             }
-        }, 300L)
+        }, 350L)
     }
 
     private fun scroll() {
@@ -225,16 +232,15 @@ class AutoCallAccessibilityService : AccessibilityService() {
     @SuppressLint("MissingPermission", "DEPRECATION")
     private fun hangup() {
         try { val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall() } catch (_: Exception) {}
-        val root = rootInActiveWindow ?: return
-        val curPkg = root.packageName?.toString() ?: ""
-        if (clickEnd(root)) return
-
-        // แตะพิกัดปุ่มวางสายสีแดงเฉพาะตอนที่หน้าจออยู่หน้าแอปโทรศัพท์เท่านั้น (ป้องกันแตะโดนปุ่มในแอป J&T)
-        if (curPkg.contains("dialer", true) || curPkg.contains("incallui", true) || curPkg.contains("telecom", true)) {
-            val dm = resources.displayMetrics
-            val p = Path()
-            p.moveTo(dm.widthPixels * 0.5f, dm.heightPixels * 0.86f)
-            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 120)).build(), null, null)
+        val root = rootInActiveWindow
+        if (root != null) {
+            clickEnd(root)
+            if (hasTxt(root, "เพิ่มการโทร") || hasTxt(root, "ปิดเสียง") || hasTxt(root, "พักสาย") || hasTxt(root, "วางสาย") || hasTxt(root, "บันทึก")) {
+                val dm = resources.displayMetrics
+                val p = Path()
+                p.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.828f)
+                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 120)).build(), null, null)
+            }
         }
     }
 
