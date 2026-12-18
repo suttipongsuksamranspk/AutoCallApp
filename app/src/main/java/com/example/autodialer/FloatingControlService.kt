@@ -91,7 +91,6 @@ class FloatingControlService : Service() {
         }
         val row3 = LinearLayout(this).apply {
             addView(miniBtn("🔊 ลำโพง: เปิด").apply { setOnClickListener { AutoCallState.autoSpeaker = !AutoCallState.autoSpeaker; text = if (AutoCallState.autoSpeaker) "🔊 ลำโพง: เปิด" else "🔇 ลำโพง: ปิด" } })
-            addView(miniBtn("✍️ เซ็น: ปิด").apply { setOnClickListener { AutoCallState.autoSign = !AutoCallState.autoSign; text = if (AutoCallState.autoSign) "✍️ เซ็น: เปิด" else "✍️ เซ็น: ปิด"; background = pill(if (AutoCallState.autoSign) "#1565C0" else "#2B2B2B", 8f, "#444444") } })
             addView(miniBtn("↺ ล้าง", "#263238", "#80CBC4").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); txt.text = "⠿ V21 โทร:0 ข้าม:0 "; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } })
         }
 
@@ -140,12 +139,10 @@ class FloatingControlService : Service() {
 }
 
 object AutoCallState {
-    var isRunning = false; var isCallingNow = false; var isAuthorized = false; var autoSpeaker = true; var autoSign = false
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L
     var emptyScrollCount = 0; var skippedCount = 0
     val calledItems = java.util.HashSet<String>()
     var onUpdate: ((Int) -> Unit)? = null; var onAutoStop: ((String) -> Unit)? = null
-    var onTriggerSign: (() -> Unit)? = null
 
     fun loadHistory(ctx: Context) { calledItems.clear(); calledItems.addAll(ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getStringSet("called", emptySet()) ?: emptySet()) }
     fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", java.util.HashSet(calledItems)).apply() }
