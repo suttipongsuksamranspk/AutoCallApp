@@ -42,7 +42,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     @SuppressLint("MissingPermission", "DEPRECATION")
     private fun processScreen() {
         val root = rootInActiveWindow ?: return
-        val pkg = root.packageName?.toString()
+        val pkg = root.packageName?.toString() ?: ""
 
         try {
             val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
@@ -54,7 +54,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             }
         } catch (_: Exception) {}
 
-        if (!pkg.isNullOrEmpty() && pkg != packageName && !pkg.contains("dialer", true) &&
+        if (pkg.isNotEmpty() && pkg != packageName && !pkg.contains("dialer", true) &&
             !pkg.contains("telecom", true) && !pkg.contains("incallui", true) &&
             !pkg.contains("launcher", true) && !pkg.contains("systemui", true)) {
             lastWorkAppPackage = pkg
@@ -76,13 +76,12 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
         if (AutoCallState.isCallingNow) return
 
-        // ตรวจสอบว่าอยู่หน้าแอปวิ่งงานหรือไม่ (ถ้าอยู่หน้าโทรศัพท์ให้กดกลับก่อน)
-        if (pkg != null && (pkg.contains("dialer", true) || pkg.contains("incallui", true))) {
+        if (pkg.contains("dialer", true) || pkg.contains("incallui", true)) {
             performGlobalAction(GLOBAL_ACTION_BACK)
             return
         }
 
-        if (!scanJtBySpatialCard(root)) {
+        if (!scanJtByTimerRow(root)) {
             AutoCallState.isCallingNow = true
             AutoCallState.emptyScrollCount++
             if (AutoCallState.emptyScrollCount >= 4) {
@@ -97,15 +96,14 @@ class AutoCallAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun scanJtBySpatialCard(root: AccessibilityNodeInfo): Boolean {
+    private fun scanJtByTimerRow(root: AccessibilityNodeInfo): Boolean {
         val dm = resources.displayMetrics
         val minTopY = (dm.heightPixels * 0.16f).toInt()
-        val maxBottomY = (dm.heightPixels * 0.88f).toInt()
+        val maxBottomY = (dm.heightPixels * 0.87f).toInt()
 
         val all = ArrayList<AccessibilityNodeInfo>()
         collect(root, all)
 
-        // เก็บตำแหน่งข้อความทั้งหมดบนหน้าจอเพื่อจับคู่การ์ดตามแนวตั้ง (Y)
         val textItems = ArrayList<Pair<String, Rect>>()
         for (n in all) {
             val t = n.text?.toString()?.trim() ?: ""
@@ -115,16 +113,16 @@ class AutoCallAccessibilityService : AccessibilityService() {
             }
         }
 
+        // จับบรรทัดนาฬิกานับถอยหลังสีเขียว (เช่น 37:45:50) หรือคำว่า เกินเวลาที่กำหนด ซึ่งอยู่ระนาบเดียวกับไอคอนโทรศัพท์เป๊ะ
+        val anchorRegex = Regex("^\\d{1,3}:\\d{2}:\\d{2}$")
         for ((t, r) in textItems) {
             if (r.top < minTopY || r.bottom > maxBottomY) continue
-            if (t.equals("PCS", true) || t.endsWith(" PCS", true)) {
-                // ดึงข้อความทั้งหมดที่อยู่ในการ์ดใบเดียวกัน (สูงกว่าบรรทัด PCS ไม่เกิน 420px และต่ำกว่าไม่เกิน 60px)
+            if (t.matches(anchorRegex) || t.contains("เกินเวลาที่กำหนด")) {
                 val cardTexts = textItems.filter { (_, tr) ->
-                    tr.centerY() in (r.centerY() - 420)..(r.centerY() + 60)
+                    tr.centerY() in (r.centerY() - 380)..(r.centerY() + 90)
                 }.map { it.first }
 
                 val info = cardTexts.joinToString("|")
-                // หาเลขพัสดุ (เช่น JTTH... หรือเลข 10 หลักขึ้นไป) หรือเบอร์ ****XXXX เป็นรหัสประจำกล่อง
                 val waybill = cardTexts.firstOrNull {
                     (it.startsWith("JT", true) && it.length >= 10) ||
                     (it.length in 10..18 && it.all { c -> c.isDigit() }) ||
@@ -140,6 +138,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
                 AutoCallState.addHistory(this, key)
                 AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
 
+                // พิกัดไอคอนหูโทรศัพท์ฝั่งขวา (X = 91%, Y = ระดับเดียวกับนาฬิกาสีเขียว)
                 val tapX = dm.widthPixels * 0.91f
                 val tapY = r.exactCenterY()
                 val path = Path(); path.moveTo(tapX, tapY)
@@ -226,9 +225,17 @@ class AutoCallAccessibilityService : AccessibilityService() {
     @SuppressLint("MissingPermission", "DEPRECATION")
     private fun hangup() {
         try { val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall() } catch (_: Exception) {}
-        rootInActiveWindow?.let { clickEnd(it) }
-        val dm = resources.displayMetrics; val p = Path(); p.moveTo(dm.widthPixels * 0.5f, dm.heightPixels * 0.86f)
-        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 120)).build(), null, null)
+        val root = rootInActiveWindow ?: return
+        val curPkg = root.packageName?.toString() ?: ""
+        if (clickEnd(root)) return
+
+        // แตะพิกัดปุ่มวางสายสีแดงเฉพาะตอนที่หน้าจออยู่หน้าแอปโทรศัพท์เท่านั้น (ป้องกันแตะโดนปุ่มในแอป J&T)
+        if (curPkg.contains("dialer", true) || curPkg.contains("incallui", true) || curPkg.contains("telecom", true)) {
+            val dm = resources.displayMetrics
+            val p = Path()
+            p.moveTo(dm.widthPixels * 0.5f, dm.heightPixels * 0.86f)
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 120)).build(), null, null)
+        }
     }
 
     private fun clickEnd(n: AccessibilityNodeInfo): Boolean {
