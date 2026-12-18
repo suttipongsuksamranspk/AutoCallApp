@@ -62,7 +62,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
         if (!AutoCallState.isRunning || AutoCallState.isCallingNow) return
 
-        if (!scanJt(root)) {
+        if (!scanJtByRow(root)) {
             AutoCallState.isCallingNow = true
             handler.postDelayed({
                 if (AutoCallState.isRunning) {
@@ -79,9 +79,8 @@ class AutoCallAccessibilityService : AccessibilityService() {
         } else AutoCallState.emptyScrollCount = 0
     }
 
-    private fun scanJt(root: AccessibilityNodeInfo): Boolean {
+    private fun scanJtByRow(root: AccessibilityNodeInfo): Boolean {
         val dm = resources.displayMetrics
-        val minRightX = (dm.widthPixels * 0.82f).toInt()
         val minTopY = (dm.heightPixels * 0.16f).toInt()
         val maxBottomY = (dm.heightPixels * 0.88f).toInt()
 
@@ -89,34 +88,36 @@ class AutoCallAccessibilityService : AccessibilityService() {
         collect(root, all)
 
         for (n in all) {
+            val t = n.text?.toString()?.trim() ?: ""
+            if (t.isEmpty()) continue
             val r = Rect(); n.getBoundsInScreen(r)
             if (r.top < minTopY || r.bottom > maxBottomY) continue
 
-            val t = n.text?.toString() ?: ""; val d = n.contentDescription?.toString() ?: ""
-            val isTxtCall = (t.contains("โทร") || d.contains("โทร") || d.contains("Call", true)) && n.isClickable
-            val isJtPhoneIcon = r.left >= minRightX && r.width() in 35..170 && r.height() in 35..170 && (n.isClickable || n.className?.contains("Image") == true)
-
-            if (isTxtCall || isJtPhoneIcon) {
-                val texts = java.util.ArrayList<String>()
+            // ค้นหาแถวล่างสุดของการ์ดพัสดุ J&T (บรรทัดที่มีคำว่า PCS)
+            if (t.equals("PCS", true) || t.endsWith(" PCS", true)) {
+                val cardTexts = java.util.ArrayList<String>()
                 var p = n.parent; var dep = 0
                 while (p != null && dep < 5) {
-                    read(p, texts)
-                    if (texts.any { it.startsWith("JT", true) || it.contains("PCS", true) }) break
+                    read(p, cardTexts)
+                    if (cardTexts.size >= 4) break
                     p = p.parent; dep++
                 }
-                val info = texts.joinToString("|")
-                if (isJtPhoneIcon && info.isEmpty()) continue
+                val info = cardTexts.joinToString("|")
+                val key = cardTexts.firstOrNull { it.length >= 10 && it.all { c -> c.isLetterOrDigit() } } ?: info.take(80).ifEmpty { "${r.top}" }
 
-                val key = texts.firstOrNull { it.startsWith("JT", true) } ?: info.take(80).ifEmpty { "${r.top}" }
                 if (AutoCallState.calledItems.contains(key)) continue
                 val cod = info.contains("COD", true) || info.contains("เก็บเงินปลายทาง")
                 if ((AutoCallState.filterMode == "COD" && !cod) || (AutoCallState.filterMode == "Non-COD" && cod)) continue
 
-                AutoCallState.isCallingNow = true; AutoCallState.addHistory(this, key); AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
-                if (!n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                    val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
-                    dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(), null, null)
-                }
+                AutoCallState.isCallingNow = true
+                AutoCallState.addHistory(this, key)
+                AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
+
+                // แตะพิกัดไอคอนหูโทรศัพท์ฝั่งขวาสุด (X = 91% ของจอ, Y = กึ่งกลางบรรทัด PCS)
+                val tapX = dm.widthPixels * 0.91f
+                val tapY = r.exactCenterY()
+                val path = Path(); path.moveTo(tapX, tapY)
+                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 80)).build(), null, null)
 
                 val task = Runnable {
                     if (AutoCallState.isRunning) {
@@ -124,7 +125,8 @@ class AutoCallAccessibilityService : AccessibilityService() {
                         handler.postDelayed({ returnApp(); handler.postDelayed({ AutoCallState.isCallingNow = false }, AutoCallState.cooldownMs) }, if (AutoCallState.hangupDelayMs <= 1500L) 200L else 350L)
                     }
                 }
-                hangupRunnable = task; handler.postDelayed(task, AutoCallState.hangupDelayMs + 1600L)
+                hangupRunnable = task
+                handler.postDelayed(task, AutoCallState.hangupDelayMs + 1600L)
                 return true
             }
         }
@@ -132,7 +134,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     private fun collect(n: AccessibilityNodeInfo, l: java.util.ArrayList<AccessibilityNodeInfo>) { l.add(n); for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, l) } }
-    private fun read(n: AccessibilityNodeInfo, l: java.util.ArrayList<String>) { n.text?.toString()?.trim()?.let { if (it.isNotEmpty() && it != "โทร") l.add(it) }; for (i in 0 until n.childCount) n.getChild(i)?.let { read(it, l) } }
+    private fun read(n: AccessibilityNodeInfo, l: java.util.ArrayList<String>) { n.text?.toString()?.trim()?.let { if (it.isNotEmpty()) l.add(it) }; for (i in 0 until n.childCount) n.getChild(i)?.let { read(it, l) } }
 
     @Suppress("DEPRECATION")
     private fun turnOnSpeaker(root: AccessibilityNodeInfo) {
@@ -150,7 +152,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     private fun isAnswered(n: AccessibilityNodeInfo): Boolean {
-        if ((n.text?.toString()?.trim() ?: "").matches(Regex("^0\\d:[0-5]\\d$"))) return true
+        if ((n.text?.toString()?.trim() ?: "").matches(Regex("^0\d:[0-5]\d$"))) return true
         for (i in 0 until n.childCount) { n.getChild(i)?.let { if (isAnswered(it)) return true } }; return false
     }
 
