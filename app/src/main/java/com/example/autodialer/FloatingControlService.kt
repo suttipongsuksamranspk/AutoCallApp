@@ -23,7 +23,7 @@ class FloatingControlService : Service() {
     private lateinit var miniBubble: TextView
     private var fIdx = 0; private var tIdx = 2; private var sIdx = 0; private var cIdx = 2
 
-    private val filters = arrayOf("ทั้งหมด", "Non-COD", "COD")
+    private val jobTypes = arrayOf("ทั้งหมด", "Non-COD", "COD")
     private val timers = longArrayOf(1500L, 3000L, 5000L, 8000L)
     private val timerLabels = arrayOf("⚡1.5วิ", "3 วิ", "5 วิ", "8 วิ")
     private val sims = arrayOf("ปกติ", "ซิม 1", "ซิม 2")
@@ -64,7 +64,7 @@ class FloatingControlService : Service() {
         headerRow.addView(txt); headerRow.addView(btnMin); headerRow.addView(btnClose)
 
         val row1 = LinearLayout(this)
-        val btnF = Button(this).apply { text = "งาน: ทั้งหมด"; textSize = 10f; setOnClickListener { fIdx = (fIdx + 1) % 3; AutoCallState.filterMode = filters[fIdx]; text = "งาน: ${filters[fIdx]}" } }
+        val btnF = Button(this).apply { text = "งาน: ทั้งหมด"; textSize = 10f; setOnClickListener { fIdx = (fIdx + 1) % 3; AutoCallState.filterMode = jobTypes[fIdx]; text = "งาน: ${jobTypes[fIdx]}" } }
         val btnS = Button(this).apply { text = "ซิม: ปกติ"; textSize = 10f; setOnClickListener { sIdx = (sIdx + 1) % 3; AutoCallState.simMode = sims[sIdx]; text = "ซิม: ${sims[sIdx]}" } }
         row1.addView(btnF); row1.addView(btnS)
 
