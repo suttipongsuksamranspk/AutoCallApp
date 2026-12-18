@@ -139,7 +139,7 @@ class FloatingControlService : Service() {
 }
 
 object AutoCallState {
-    var isRunning = false; var isCallingNow = false
+    var isRunning = false; var isAuthorized = false; var isCallingNow = false
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L
     var emptyScrollCount = 0; var skippedCount = 0
     val calledItems = java.util.HashSet<String>()
