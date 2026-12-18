@@ -40,7 +40,7 @@ class MainActivity : AppCompatActivity() {
         b.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (10 * d).toInt()) }
     }
 
-    private fun getDeviceId(): String {
+    private fun fetchPhoneCode(): String {
         val raw = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "UNKNOWN"
         return raw.takeLast(6).uppercase()
     }
@@ -50,7 +50,7 @@ class MainActivity : AppCompatActivity() {
         supportActionBar?.hide()
         val d = resources.displayMetrics.density
         val prefs = getSharedPreferences("AutoCallAuth", Context.MODE_PRIVATE)
-        val myId = getDeviceId()
+        val myId = fetchPhoneCode()
 
         val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#121212")); isFillViewport = true }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding((22 * d).toInt(), (36 * d).toInt(), (22 * d).toInt(), (30 * d).toInt()) }
