@@ -152,7 +152,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     private fun isAnswered(n: AccessibilityNodeInfo): Boolean {
-        if ((n.text?.toString()?.trim() ?: "").matches(Regex("^0\d:[0-5]\d$"))) return true
+        if ((n.text?.toString()?.trim() ?: "").matches(Regex("^0[0-9]:[0-5][0-9]$"))) return true
         for (i in 0 until n.childCount) { n.getChild(i)?.let { if (isAnswered(it)) return true } }; return false
     }
 
