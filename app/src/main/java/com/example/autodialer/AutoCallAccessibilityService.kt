@@ -45,6 +45,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         handler.post(heartbeat)
+        AutoCallState.onTriggerSign = { performAutoSign() }
     }
 
     @SuppressLint("MissingPermission", "DEPRECATION")
@@ -170,7 +171,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
             if (key.isEmpty() || AutoCallState.calledItems.contains(key)) continue
 
-            val isCod = info.contains("COD", true) || info.contains("เก็บเงินปลายทาง")
+            val isCod = info.contains("COD", true) || info.contains("เก็บเงินปลายทาง") || info.contains("฿") || info.contains("บาท")
             if ((AutoCallState.filterMode == "COD" && !isCod) || (AutoCallState.filterMode == "Non-COD" && isCod)) {
                 AutoCallState.skippedCount++
                 AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
@@ -278,6 +279,43 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun playBeep() {
         try { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100).startTone(ToneGenerator.TONE_PROP_BEEP2, 600) } catch (_: Exception) {}
         try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(400L) } catch (_: Exception) {}
+    }
+
+    private fun performAutoSign() {
+        val dm = resources.displayMetrics
+        val w = dm.widthPixels.toFloat()
+        val h = dm.heightPixels.toFloat()
+        val path = Path()
+        path.moveTo(w * 0.25f, h * 0.52f)
+        path.quadTo(w * 0.38f, h * 0.42f, w * 0.48f, h * 0.52f)
+        path.quadTo(w * 0.58f, h * 0.60f, w * 0.75f, h * 0.47f)
+
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 320))
+            .build()
+
+        dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                handler.postDelayed({
+                    rootInActiveWindow?.let { clickConfirmSign(it) }
+                }, 400L)
+            }
+        }, null)
+    }
+
+    private fun clickConfirmSign(node: AccessibilityNodeInfo): Boolean {
+        val t = node.text?.toString() ?: ""
+        val d = node.contentDescription?.toString() ?: ""
+        if (t.contains("ยืนยัน") || t.contains("ตกลง") || t.contains("บันทึก") || t.contains("ส่ง") || d.contains("ยืนยัน")) {
+            if (node.isClickable) { node.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }
+            var p = node.parent
+            while (p != null) { if (p.isClickable) { p.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }; p = p.parent }
+        }
+        for (i in 0 until node.childCount) {
+            val c = node.getChild(i) ?: continue
+            if (clickConfirmSign(c)) return true
+        }
+        return false
     }
 
     override fun onInterrupt() { AutoCallState.isRunning = false }
