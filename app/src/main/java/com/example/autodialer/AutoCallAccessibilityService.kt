@@ -62,20 +62,8 @@ class AutoCallAccessibilityService : AccessibilityService() {
             lastWorkAppPackage = pkg
         }
 
-        // ระบบเลือกซิมแบบ V4.1 ที่กดโดน 100%
         if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
             if (handleSimDialog(root, AutoCallState.simMode)) return
-        }
-
-        // หยุดอัตโนมัติเมื่อลูกค้ารับสาย + เปิดลำโพง
-        if (false) {
-            if (isCallAnswered(root)) {
-                hangupRunnable?.let { handler.removeCallbacks(it) }
-                AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
-                if (AutoCallState.autoSpeaker) turnOnSpeaker()
-                AutoCallState.onAutoStop?.invoke("ลูกค้ารับสายแล้ว! หยุดอัตโนมัติ")
-                return
-            }
         }
 
         if (AutoCallState.isRunning && !AutoCallState.isCallingNow) {
@@ -87,7 +75,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun runNext(root: AccessibilityNodeInfo) {
         try {
             val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-            if (true) return
+            if (tel.callState != TelephonyManager.CALL_STATE_IDLE) return
         } catch (_: Exception) {}
 
         if (!scanCallButton(root)) {
@@ -127,7 +115,6 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val t = n.text?.toString() ?: ""
             val d = n.contentDescription?.toString() ?: ""
             val isTextCall = (t.contains("โทร") || d.contains("โทร") || d.contains("Call", true)) && n.isClickable
-            // จับปุ่มไอคอนโทรศัพท์ฝั่งขวาสุดของ J&T (ขนาดปุ่มมาตรฐาน 45..160px และอยู่ชิดขวา > 78%)
             val isRightIcon = r.left >= minRight && r.width() in 45..165 && r.height() in 45..165 &&
                 (n.isClickable || (n.parent?.isClickable == true) || n.className?.contains("Image") == true)
 
@@ -153,16 +140,13 @@ class AutoCallAccessibilityService : AccessibilityService() {
                 AutoCallState.addHistory(this, key)
                 AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
 
-                // กดเข้าที่ปุ่มโดยตรง (ถ้าปุ่มไม่รับคลิก ให้กดที่ parent หรือกึ่งกลางกรอบปุ่มจริง)
                 val clicked = n.performAction(AccessibilityNodeInfo.ACTION_CLICK) || (n.parent?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
                 if (!clicked) {
                     val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
                     dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 70)).build(), null, null)
                 }
 
-                val task = Runnable {
-                    hangupAndVerify()
-                }
+                val task = Runnable { hangupAndVerify() }
                 hangupRunnable = task
                 handler.postDelayed(task, AutoCallState.hangupDelayMs + 2000L)
                 return true
@@ -180,23 +164,14 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
         rootInActiveWindow?.let { clickHangup(it) }
 
-        // เช็กซ้ำหลังสั่งวางสาย 0.4 วิ หากสายยังค้างอยู่ให้แตะปุ่มแดงตรงกลางล่างจอ
-        handler.postDelayed({
-            try {
-                val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-                if (true) {
-                    val dm = resources.displayMetrics
-                    val p = Path(); p.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.83f)
-                    dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
-                }
-            } catch (_: Exception) {}
+        val dm = resources.displayMetrics
+        val p = Path(); p.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.828f)
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 120)).build(), null, null)
 
-            // รออีก 0.6 วิ จนสายตัดสนิทแล้วค่อยเด้งกลับแอปวิ่งงาน
-            handler.postDelayed({
-                returnToWorkApp()
-                handler.postDelayed({ AutoCallState.isCallingNow = false }, AutoCallState.cooldownMs)
-            }, 600L)
-        }, 400L)
+        handler.postDelayed({
+            returnToWorkApp()
+            handler.postDelayed({ AutoCallState.isCallingNow = false }, AutoCallState.cooldownMs)
+        }, 700L)
     }
 
     private fun handleSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
@@ -243,21 +218,6 @@ class AutoCallAccessibilityService : AccessibilityService() {
                 } catch (_: Exception) {}
             }
         }, 350L)
-    }
-
-    @Suppress("DEPRECATION")
-    private fun turnOnSpeaker() {
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            am.mode = AudioManager.MODE_IN_CALL
-            am.isSpeakerphoneOn = true
-        } catch (_: Exception) {}
-    }
-
-    private fun isCallAnswered(n: AccessibilityNodeInfo): Boolean {
-        if ((n.text?.toString()?.trim() ?: "").matches(Regex("^0[0-9]:[0-5][0-9]$"))) return true
-        for (i in 0 until n.childCount) { n.getChild(i)?.let { if (isCallAnswered(it)) return true } }
-        return false
     }
 
     private fun hasText(n: AccessibilityNodeInfo, q: String): Boolean {
