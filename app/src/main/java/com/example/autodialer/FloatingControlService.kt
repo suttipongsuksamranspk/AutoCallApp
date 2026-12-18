@@ -58,7 +58,10 @@ class FloatingControlService : Service() {
 
         dockPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = box("#F51B1F27", 18f, "#3B4252")
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#F5881326"), Color.parseColor("#F51C090D"))).apply {
+                cornerRadius = 18f * d
+                setStroke((1.5f * d).toInt(), Color.parseColor("#EF4444"))
+            }
             setPadding((12 * d).toInt(), (11 * d).toInt(), (12 * d).toInt(), (13 * d).toInt())
             layoutParams = LinearLayout.LayoutParams(panelWidth, -2)
         }
@@ -69,7 +72,10 @@ class FloatingControlService : Service() {
         val statusDot = TextView(this).apply { text = "● "; textSize = 13f; setTextColor(Color.parseColor("#8A93A2")) }
         val statusTxt = TextView(this).apply { text = "พร้อมรันงาน"; textSize = 12f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         val subTxt = TextView(this).apply { text = "โทร ${AutoCallState.calledItems.size} • ข้าม ${AutoCallState.skippedCount}"; textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#FBBF24")) }
-        topRow.addView(dragHandle); topRow.addView(statusDot); topRow.addView(statusTxt); topRow.addView(subTxt)
+        val miniBunny = BunnyMascotView(this).apply {
+            layoutParams = LinearLayout.LayoutParams((42 * d).toInt(), (32 * d).toInt()).apply { setMargins(0, 0, (4 * d).toInt(), 0) }
+        }
+        topRow.addView(dragHandle); topRow.addView(miniBunny); topRow.addView(statusDot); topRow.addView(statusTxt); topRow.addView(subTxt)
 
         // แถวที่ 2: ปุ่มตั้งค่าด่วน 4 ปุ่ม (ซิม / เวลาตัด / เวลาพัก / ล้างยอด)
         val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (8 * d).toInt()) } }
