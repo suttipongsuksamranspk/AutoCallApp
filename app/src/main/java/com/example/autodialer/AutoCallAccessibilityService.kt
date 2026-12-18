@@ -25,9 +25,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
     private val heartbeat = object : Runnable {
         override fun run() {
-            if (AutoCallState.isRunning) {
-                processScreen()
-            }
+            if (AutoCallState.isRunning) processScreen()
             handler.postDelayed(this, 900L)
         }
     }
@@ -78,7 +76,13 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
         if (AutoCallState.isCallingNow) return
 
-        if (!scanJtByRow(root)) {
+        // ตรวจสอบว่าอยู่หน้าแอปวิ่งงานหรือไม่ (ถ้าอยู่หน้าโทรศัพท์ให้กดกลับก่อน)
+        if (pkg != null && (pkg.contains("dialer", true) || pkg.contains("incallui", true))) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            return
+        }
+
+        if (!scanJtBySpatialCard(root)) {
             AutoCallState.isCallingNow = true
             AutoCallState.emptyScrollCount++
             if (AutoCallState.emptyScrollCount >= 4) {
@@ -87,39 +91,48 @@ class AutoCallAccessibilityService : AccessibilityService() {
                 return
             }
             scroll()
-            handler.postDelayed({ AutoCallState.isCallingNow = false }, 1200L)
+            handler.postDelayed({ AutoCallState.isCallingNow = false }, 1300L)
         } else {
             AutoCallState.emptyScrollCount = 0
         }
     }
 
-    private fun scanJtByRow(root: AccessibilityNodeInfo): Boolean {
+    private fun scanJtBySpatialCard(root: AccessibilityNodeInfo): Boolean {
         val dm = resources.displayMetrics
         val minTopY = (dm.heightPixels * 0.16f).toInt()
         val maxBottomY = (dm.heightPixels * 0.88f).toInt()
 
-        val all = java.util.ArrayList<AccessibilityNodeInfo>()
+        val all = ArrayList<AccessibilityNodeInfo>()
         collect(root, all)
 
+        // เก็บตำแหน่งข้อความทั้งหมดบนหน้าจอเพื่อจับคู่การ์ดตามแนวตั้ง (Y)
+        val textItems = ArrayList<Pair<String, Rect>>()
         for (n in all) {
             val t = n.text?.toString()?.trim() ?: ""
-            if (t.isEmpty()) continue
-            val r = Rect(); n.getBoundsInScreen(r)
+            if (t.isNotEmpty()) {
+                val r = Rect(); n.getBoundsInScreen(r)
+                textItems.add(Pair(t, r))
+            }
+        }
+
+        for ((t, r) in textItems) {
             if (r.top < minTopY || r.bottom > maxBottomY) continue
-
             if (t.equals("PCS", true) || t.endsWith(" PCS", true)) {
-                val cardTexts = java.util.ArrayList<String>()
-                var p = n.parent; var dep = 0
-                while (p != null && dep < 6) {
-                    read(p, cardTexts)
-                    if (cardTexts.size >= 5) break
-                    p = p.parent; dep++
-                }
-                val info = cardTexts.joinToString("|")
-                val waybill = cardTexts.firstOrNull { it.length >= 10 && it.all { c -> c.isLetterOrDigit() } }
-                val key = waybill ?: info.take(80).ifEmpty { "${r.top}" }
+                // ดึงข้อความทั้งหมดที่อยู่ในการ์ดใบเดียวกัน (สูงกว่าบรรทัด PCS ไม่เกิน 420px และต่ำกว่าไม่เกิน 60px)
+                val cardTexts = textItems.filter { (_, tr) ->
+                    tr.centerY() in (r.centerY() - 420)..(r.centerY() + 60)
+                }.map { it.first }
 
-                if (AutoCallState.calledItems.contains(key)) continue
+                val info = cardTexts.joinToString("|")
+                // หาเลขพัสดุ (เช่น JTTH... หรือเลข 10 หลักขึ้นไป) หรือเบอร์ ****XXXX เป็นรหัสประจำกล่อง
+                val waybill = cardTexts.firstOrNull {
+                    (it.startsWith("JT", true) && it.length >= 10) ||
+                    (it.length in 10..18 && it.all { c -> c.isDigit() }) ||
+                    it.contains("****")
+                }
+                val key = waybill ?: info.filter { it.isLetterOrDigit() }.take(40)
+                if (key.isEmpty() || AutoCallState.calledItems.contains(key)) continue
+
                 val cod = info.contains("COD", true) || info.contains("เก็บเงินปลายทาง")
                 if ((AutoCallState.filterMode == "COD" && !cod) || (AutoCallState.filterMode == "Non-COD" && cod)) continue
 
@@ -137,7 +150,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
                     handler.postDelayed({
                         returnApp()
                         handler.postDelayed({ AutoCallState.isCallingNow = false }, AutoCallState.cooldownMs)
-                    }, 450L)
+                    }, 500L)
                 }
                 hangupRunnable = task
                 handler.postDelayed(task, AutoCallState.hangupDelayMs + 2200L)
@@ -147,8 +160,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun collect(n: AccessibilityNodeInfo, l: java.util.ArrayList<AccessibilityNodeInfo>) { l.add(n); for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, l) } }
-    private fun read(n: AccessibilityNodeInfo, l: java.util.ArrayList<String>) { n.text?.toString()?.trim()?.let { if (it.isNotEmpty()) l.add(it) }; for (i in 0 until n.childCount) n.getChild(i)?.let { read(it, l) } }
+    private fun collect(n: AccessibilityNodeInfo, l: ArrayList<AccessibilityNodeInfo>) { l.add(n); for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, l) } }
 
     @Suppress("DEPRECATION")
     private fun turnOnSpeaker(root: AccessibilityNodeInfo) {
@@ -173,8 +185,8 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun handleSim(root: AccessibilityNodeInfo, sim: String): Boolean {
         if (!hasTxt(root, "เลือก SIM") && !hasTxt(root, "Select SIM")) return false
         if (simClickLock) return true
-        val list = java.util.ArrayList<AccessibilityNodeInfo>(); getClicks(root, list)
-        val btns = list.filter { n -> val ts = java.util.ArrayList<String>(); readAll(n, ts); val j = ts.joinToString(" "); j.isNotEmpty() && !j.contains("ยกเลิก") && !j.contains("Cancel", true) }
+        val list = ArrayList<AccessibilityNodeInfo>(); getClicks(root, list)
+        val btns = list.filter { n -> val ts = ArrayList<String>(); readAll(n, ts); val j = ts.joinToString(" "); j.isNotEmpty() && !j.contains("ยกเลิก") && !j.contains("Cancel", true) }
         val idx = if (sim == "ซิม 1") 0 else 1; simClickLock = true; handler.postDelayed({ simClickLock = false }, 1200L)
         if (btns.size > idx) { btns[idx].performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }
         val dm = resources.displayMetrics; val p = Path(); p.moveTo(dm.widthPixels * 0.45f, dm.heightPixels * (if (sim == "ซิม 1") 0.72f else 0.81f))
@@ -182,10 +194,34 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     private fun hasTxt(n: AccessibilityNodeInfo, q: String): Boolean { if ((n.text?.toString() ?: "").contains(q, true)) return true; for (i in 0 until n.childCount) { n.getChild(i)?.let { if (hasTxt(it, q)) return true } }; return false }
-    private fun getClicks(n: AccessibilityNodeInfo, l: java.util.ArrayList<AccessibilityNodeInfo>) { if (n.isClickable) l.add(n); for (i in 0 until n.childCount) n.getChild(i)?.let { getClicks(it, l) } }
-    private fun readAll(n: AccessibilityNodeInfo, l: java.util.ArrayList<String>) { n.text?.toString()?.trim()?.let { if (it.isNotEmpty()) l.add(it) }; for (i in 0 until n.childCount) n.getChild(i)?.let { readAll(it, l) } }
-    private fun returnApp() { lastWorkAppPackage?.let { pkg -> try { packageManager.getLaunchIntentForPackage(pkg)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT); startActivity(this); return } } catch (_: Exception) {} }; performGlobalAction(GLOBAL_ACTION_BACK) }
-    private fun scroll() { val dm = resources.displayMetrics; val p = Path(); p.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.75f); p.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.35f); dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 400)).build(), null, null) }
+    private fun getClicks(n: AccessibilityNodeInfo, l: ArrayList<AccessibilityNodeInfo>) { if (n.isClickable) l.add(n); for (i in 0 until n.childCount) n.getChild(i)?.let { getClicks(it, l) } }
+    private fun readAll(n: AccessibilityNodeInfo, l: ArrayList<String>) { n.text?.toString()?.trim()?.let { if (it.isNotEmpty()) l.add(it) }; for (i in 0 until n.childCount) n.getChild(i)?.let { readAll(it, l) } }
+
+    private fun returnApp() {
+        val cur = rootInActiveWindow?.packageName?.toString() ?: ""
+        if (cur.contains("dialer", true) || cur.contains("incallui", true) || cur.contains("telecom", true)) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+        handler.postDelayed({
+            val afterBack = rootInActiveWindow?.packageName?.toString() ?: ""
+            if (afterBack != lastWorkAppPackage && !lastWorkAppPackage.isNullOrEmpty()) {
+                try {
+                    packageManager.getLaunchIntentForPackage(lastWorkAppPackage!!)?.apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                        startActivity(this)
+                    }
+                } catch (_: Exception) {}
+            }
+        }, 300L)
+    }
+
+    private fun scroll() {
+        val dm = resources.displayMetrics
+        val p = Path()
+        p.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.78f)
+        p.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.25f)
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 420)).build(), null, null)
+    }
 
     @SuppressLint("MissingPermission", "DEPRECATION")
     private fun hangup() {
