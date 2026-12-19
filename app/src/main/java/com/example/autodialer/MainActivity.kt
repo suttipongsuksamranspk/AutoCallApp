@@ -17,6 +17,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -54,7 +55,9 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("AutoCallAuth", Context.MODE_PRIVATE)
         val myId = fetchPhoneCode()
 
-        val scroll = ScrollView(this).apply { background = gradBox("#E60012", "#7F1D1D", 0f); isFillViewport = true }
+        val frame = FrameLayout(this)
+        frame.addView(SunriseBgView(this), FrameLayout.LayoutParams(-1, -1))
+        val scroll = ScrollView(this).apply { setBackgroundColor(Color.TRANSPARENT); isFillViewport = true }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding((22 * d).toInt(), (28 * d).toInt(), (22 * d).toInt(), (30 * d).toInt()) }
 
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
@@ -90,7 +93,7 @@ class MainActivity : AppCompatActivity() {
         val bOut = Button(this).apply { text = "ออกจากระบบ / เปลี่ยนรหัสผ่าน"; setOnClickListener { prefs.edit().remove("saved_key").apply(); AutoCallState.isAuthorized = false; AutoCallState.isRunning = false; stopService(Intent(this@MainActivity, FloatingControlService::class.java)); mainCard.visibility = View.GONE; loginCard.visibility = View.VISIBLE } }; style(bOut, "#181818", "#121212", "#9CA3AF", "#374151")
 
         mainCard.addView(b1); mainCard.addView(b2); mainCard.addView(b3); mainCard.addView(b4); mainCard.addView(bOut)
-        root.addView(loginCard); root.addView(mainCard); scroll.addView(root); setContentView(scroll)
+        root.addView(loginCard); root.addView(mainCard); scroll.addView(root); frame.addView(scroll); setContentView(frame)
 
         fun verify(k: String) {
             if (k.isEmpty()) { statusTxt.text = "กรุณากรอกรหัสผ่าน"; return }

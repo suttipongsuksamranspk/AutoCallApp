@@ -60,8 +60,8 @@ class FloatingControlService : Service() {
 
         dockPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#F5881326"), Color.parseColor("#F51C090D"))).apply {
-                cornerRadius = 18f * d; setStroke((1.5f * d).toInt(), Color.parseColor("#EF4444"))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#F59A3412"), Color.parseColor("#F5450A0A"))).apply {
+                cornerRadius = 18f * d; setStroke((1.5f * d).toInt(), Color.parseColor("#FB923C"))
             }
             setPadding((12 * d).toInt(), (11 * d).toInt(), (12 * d).toInt(), (13 * d).toInt())
             layoutParams = LinearLayout.LayoutParams(panelWidth, -2)
