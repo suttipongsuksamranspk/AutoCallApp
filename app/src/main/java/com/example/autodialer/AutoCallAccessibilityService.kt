@@ -4,7 +4,9 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.ContentValues
 import android.content.Intent
+import android.provider.CallLog
 import android.graphics.Path
 import android.graphics.Rect
 import android.media.AudioManager
@@ -199,6 +201,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             if (AutoCallState.simMode == "จำลอง") {
                 handler.postDelayed({
                     returnToWorkApp()
+                    writeSimulatedCallLog(info, (AutoCallState.hangupDelayMs / 1000L).toInt())
                     AutoCallState.onShowVirtualCall?.invoke(AutoCallState.hangupDelayMs)
                 }, 650L)
                 val task = Runnable {
@@ -301,6 +304,21 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun playBeep() {
         try { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100).startTone(ToneGenerator.TONE_PROP_BEEP2, 600) } catch (_: Exception) {}
         try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(400L) } catch (_: Exception) {}
+    }
+
+    private fun writeSimulatedCallLog(cardInfo: String, durationSec: Int) {
+        try {
+            val phoneMatch = Regex("0[0-9]{8,9}").find(cardInfo.replace("-", "").replace(" ", ""))
+            val number = phoneMatch?.value ?: "0800000000"
+            val values = ContentValues().apply {
+                put(CallLog.Calls.NUMBER, number)
+                put(CallLog.Calls.DATE, System.currentTimeMillis())
+                put(CallLog.Calls.DURATION, durationSec)
+                put(CallLog.Calls.TYPE, CallLog.Calls.OUTGOING_TYPE)
+                put(CallLog.Calls.NEW, 1)
+            }
+            contentResolver.insert(CallLog.Calls.CONTENT_URI, values)
+        } catch (_: Exception) {}
     }
 
     override fun onInterrupt() { AutoCallState.isRunning = false }
