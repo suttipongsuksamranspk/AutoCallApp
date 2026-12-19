@@ -27,7 +27,7 @@ class FloatingControlService : Service() {
 
     private val timers = longArrayOf(1500L, 3000L, 5000L, 8000L)
     private val timerLabels = arrayOf("1.5วิ", "3วิ", "5วิ", "8วิ")
-    private val sims = arrayOf("ปกติ", "ซิม 1", "ซิม 2")
+    private val sims = arrayOf("ปกติ", "ซิม 1", "ซิม 2", "จำลอง")
     private val cooldowns = longArrayOf(300L, 800L, 1500L, 3000L)
     private val cooldownLabels = arrayOf("0.3วิ", "0.8วิ", "1.5วิ", "3วิ")
 
@@ -87,7 +87,7 @@ class FloatingControlService : Service() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((2 * d).toInt(), 0, (2 * d).toInt(), 0) }
         }
 
-        val btnSimChip = chipBtn("ซิม: ปกติ").apply { setOnClickListener { sIdx = (sIdx + 1) % 3; AutoCallState.simMode = sims[sIdx]; text = "ซิม: ${sims[sIdx]}"; background = box(if (sIdx > 0) "#1D4ED8" else "#2B303B", 8f, "#475569") } }
+        val btnSimChip = chipBtn("ซิม: ปกติ").apply { setOnClickListener { sIdx = (sIdx + 1) % 4; AutoCallState.simMode = sims[sIdx]; text = "ซิม: ${sims[sIdx]}"; background = box(if (sIdx == 3) "#7E22CE" else if (sIdx > 0) "#1D4ED8" else "#2B303B", 8f, "#475569") } }
         val btnTimeChip = chipBtn("ตัด: 5วิ").apply { setOnClickListener { tIdx = (tIdx + 1) % 4; AutoCallState.hangupDelayMs = timers[tIdx]; text = "ตัด: ${timerLabels[tIdx]}" } }
         val btnCoolChip = chipBtn("พัก: 1.5วิ").apply { setOnClickListener { cIdx = (cIdx + 1) % 4; AutoCallState.cooldownMs = cooldowns[cIdx]; text = "พัก: ${cooldownLabels[cIdx]}" } }
         val btnClearChip = chipBtn("↺ ล้าง", "#3F2323").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); subTxt.text = "โทร 0 • ข้าม 0"; miniBubble.text = "📞 0"; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } }
@@ -161,7 +161,19 @@ class FloatingControlService : Service() {
 
         actionRow.addView(btnStart); actionRow.addView(btnStop); actionRow.addView(btnMin); actionRow.addView(btnClose)
         dockPanel.addView(topRow); dockPanel.addView(chipRow); dockPanel.addView(tabRow); dockPanel.addView(actionRow)
-        rootContainer.addView(miniBubble); rootContainer.addView(dockPanel)
+        val virtualCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = box("#F50F172A", 20f, "#A855F7")
+            setPadding((28 * d).toInt(), (22 * d).toInt(), (28 * d).toInt(), (22 * d).toInt())
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (10 * d).toInt()) }
+        }
+        val vTitle = TextView(this).apply { text = "📡 กำลังจำลองการโทร (No-SIM)"; textSize = 13f; setTextColor(Color.parseColor("#D8B4FE")); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER }
+        val vTimer = TextView(this).apply { text = "00:00"; textSize = 32f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setPadding(0, (6 * d).toInt(), 0, (4 * d).toInt()) }
+        val vSub = TextView(this).apply { text = "บันทึกสถานะโทรออกในระบบแล้ว"; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")); gravity = Gravity.CENTER }
+        virtualCard.addView(vTitle); virtualCard.addView(vTimer); virtualCard.addView(vSub)
+
+        rootContainer.addView(miniBubble); rootContainer.addView(virtualCard); rootContainer.addView(dockPanel)
 
         topRow.setOnTouchListener(object : View.OnTouchListener {
             var iy = 0; var ty = 0f
@@ -205,6 +217,21 @@ class FloatingControlService : Service() {
                 miniBubble.background = box("#1E222A", 24f, "#3B82F6")
             }
         }
+        AutoCallState.onShowVirtualCall = { durationMs ->
+            virtualCard.post {
+                virtualCard.visibility = View.VISIBLE
+                val totalSec = (durationMs / 1000L).toInt().coerceAtLeast(1)
+                for (sec in 0..totalSec) {
+                    virtualCard.postDelayed({
+                        vTimer.text = String.format("00:%02d", sec)
+                        if (sec == totalSec) {
+                            virtualCard.postDelayed({ virtualCard.visibility = View.GONE }, 350L)
+                        }
+                    }, sec * 1000L)
+                }
+            }
+        }
+
         wm.addView(rootContainer, p)
     }
 
@@ -217,6 +244,7 @@ object AutoCallState {
     var emptyScrollCount = 0; var skippedCount = 0
     val calledItems = java.util.HashSet<String>()
     var onUpdate: ((Int) -> Unit)? = null; var onAutoStop: ((String) -> Unit)? = null
+    var onShowVirtualCall: ((Long) -> Unit)? = null
 
     fun loadHistory(ctx: Context) { calledItems.clear(); calledItems.addAll(ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getStringSet("called", emptySet()) ?: emptySet()) }
     fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", java.util.HashSet(calledItems)).apply() }

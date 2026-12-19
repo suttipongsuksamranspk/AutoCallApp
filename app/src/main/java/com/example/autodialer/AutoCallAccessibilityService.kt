@@ -73,7 +73,15 @@ class AutoCallAccessibilityService : AccessibilityService() {
             lastWorkAppPackage = pkg
         }
 
-        if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
+        if (AutoCallState.isRunning && AutoCallState.simMode == "จำลอง") {
+            if (hasText(root, "ไม่มีซิม") || hasText(root, "ไม่พบซิม") || hasText(root, "No SIM") || hasText(root, "เครือข่ายมือถือไม่พร้อมใช้งาน")) {
+                clickHangup(root)
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                return
+            }
+        }
+
+        if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ" && AutoCallState.simMode != "จำลอง") {
             if (handleSimDialog(root, AutoCallState.simMode)) return
         }
 
@@ -188,9 +196,22 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
             dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 75)).build(), null, null)
 
-            val task = Runnable { hangupAndVerify() }
-            hangupRunnable = task
-            handler.postDelayed(task, AutoCallState.hangupDelayMs + 2000L)
+            if (AutoCallState.simMode == "จำลอง") {
+                handler.postDelayed({
+                    returnToWorkApp()
+                    AutoCallState.onShowVirtualCall?.invoke(AutoCallState.hangupDelayMs)
+                }, 650L)
+                val task = Runnable {
+                    returnToWorkApp()
+                    handler.postDelayed({ AutoCallState.isCallingNow = false; callStartTimeMs = 0L }, AutoCallState.cooldownMs)
+                }
+                hangupRunnable = task
+                handler.postDelayed(task, AutoCallState.hangupDelayMs + 1000L)
+            } else {
+                val task = Runnable { hangupAndVerify() }
+                hangupRunnable = task
+                handler.postDelayed(task, AutoCallState.hangupDelayMs + 2000L)
+            }
             return true
         }
         return false
