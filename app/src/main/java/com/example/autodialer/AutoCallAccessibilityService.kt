@@ -66,7 +66,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {}
         }
 
-        val isPhoneUi = pkg.contains("dialer", true) || pkg.contains("telecom", true) || pkg.contains("incallui", true) || pkg.contains("contacts", true)
+        val isPhoneUi = pkg.contains("dialer", true) || pkg.contains("telecom", true) || pkg.contains("incallui", true) || pkg.contains("contacts", true) || pkg.contains("phone", true) || pkg.contains("call", true) || pkg.contains("miui", true) || hasText(root, "เลือก SIM") || hasText(root, "Select SIM")
         val isSystemUi = pkg.contains("launcher", true) || pkg.contains("systemui", true) || pkg == packageName
 
         if (pkg.isNotEmpty() && !isPhoneUi && !isSystemUi) {
