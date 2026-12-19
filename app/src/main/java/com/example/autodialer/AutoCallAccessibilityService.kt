@@ -133,7 +133,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun scanTopToBottom(root: AccessibilityNodeInfo): Boolean {
         val dm = resources.displayMetrics
         val minTop = (dm.heightPixels * 0.16f).toInt()
-        val maxBottom = (dm.heightPixels * 0.88f).toInt()
+        val maxBottom = (dm.heightPixels * 0.92f).toInt()
         val minRight = (dm.widthPixels * 0.82f).toInt()
 
         val allNodes = ArrayList<AccessibilityNodeInfo>()
