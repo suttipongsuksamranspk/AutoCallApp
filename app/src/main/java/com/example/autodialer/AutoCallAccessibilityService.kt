@@ -33,7 +33,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private val heartbeat = object : Runnable {
         override fun run() {
             if (AutoCallState.isRunning) {
-                if (AutoCallState.isCallingNow && callStartTimeMs > 0L && (System.currentTimeMillis() - callStartTimeMs > 14000L)) {
+                if (AutoCallState.isCallingNow && callStartTimeMs > 0L && (System.currentTimeMillis() - callStartTimeMs > 12000L)) {
                     AutoCallState.isCallingNow = false
                     callStartTimeMs = 0L
                     returnToWorkApp()
@@ -43,7 +43,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
                     if (root != null) runNext(root)
                 }
             }
-            handler.postDelayed(this, 850L)
+            handler.postDelayed(this, 950L)
         }
     }
 
@@ -77,15 +77,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             lastWorkAppPackage = pkg
         }
 
-        if (AutoCallState.isRunning && AutoCallState.simMode == "จำลอง") {
-            if (hasText(root, "ไม่มีซิม") || hasText(root, "ไม่พบซิม") || hasText(root, "No SIM") || hasText(root, "เครือข่ายมือถือไม่พร้อมใช้งาน")) {
-                clickHangup(root)
-                performGlobalAction(GLOBAL_ACTION_BACK)
-                return
-            }
-        }
-
-        if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ" && AutoCallState.simMode != "จำลอง") {
+        if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
             if (handleSimDialog(root, AutoCallState.simMode)) return
         }
 
@@ -113,12 +105,12 @@ class AutoCallAccessibilityService : AccessibilityService() {
             handler.postDelayed({
                 if (AutoCallState.isRunning) {
                     AutoCallState.emptyScrollCount++
-                    if (AutoCallState.emptyScrollCount >= 4) {
+                    if (AutoCallState.emptyScrollCount >= 8) {
                         AutoCallState.isRunning = false; AutoCallState.isCallingNow = false; AutoCallState.emptyScrollCount = 0
                         playBeep(); AutoCallState.onAutoStop?.invoke("โทรครบทุกรายการแล้ว!")
                     } else {
                         scroll()
-                        handler.postDelayed({ AutoCallState.isCallingNow = false }, 1200L)
+                        handler.postDelayed({ AutoCallState.isCallingNow = false }, 1350L)
                     }
                 } else {
                     AutoCallState.isCallingNow = false
@@ -200,24 +192,9 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
             dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 75)).build(), null, null)
 
-            if (AutoCallState.simMode == "จำลอง") {
-                handler.postDelayed({
-                    returnToWorkApp()
-                    writeSimulatedCallLog(info, (AutoCallState.hangupDelayMs / 1000L).toInt())
-                    writeSimulatedCallLog(info, (AutoCallState.hangupDelayMs / 1000L).toInt())
-                    AutoCallState.onShowVirtualCall?.invoke(AutoCallState.hangupDelayMs)
-                }, 650L)
-                val task = Runnable {
-                    returnToWorkApp()
-                    handler.postDelayed({ AutoCallState.isCallingNow = false; callStartTimeMs = 0L }, AutoCallState.cooldownMs)
-                }
-                hangupRunnable = task
-                handler.postDelayed(task, AutoCallState.hangupDelayMs + 1000L)
-            } else {
-                val task = Runnable { hangupAndVerify() }
-                hangupRunnable = task
-                handler.postDelayed(task, AutoCallState.hangupDelayMs + 2000L)
-            }
+            val task = Runnable { hangupAndVerify() }
+            hangupRunnable = task
+            handler.postDelayed(task, AutoCallState.hangupDelayMs + 2000L)
             return true
         }
         return false
@@ -307,36 +284,6 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun playBeep() {
         try { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100).startTone(ToneGenerator.TONE_PROP_BEEP2, 600) } catch (_: Exception) {}
         try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(400L) } catch (_: Exception) {}
-    }
-
-    private fun writeSimulatedCallLog(cardInfo: String, durationSec: Int) {
-        try {
-            val phoneMatch = Regex("0[0-9]{8,9}").find(cardInfo.replace("-", "").replace(" ", ""))
-            val number = phoneMatch?.value ?: "0800000000"
-            val values = ContentValues().apply {
-                put(CallLog.Calls.NUMBER, number)
-                put(CallLog.Calls.DATE, System.currentTimeMillis())
-                put(CallLog.Calls.DURATION, durationSec)
-                put(CallLog.Calls.TYPE, CallLog.Calls.OUTGOING_TYPE)
-                put(CallLog.Calls.NEW, 1)
-            }
-            contentResolver.insert(CallLog.Calls.CONTENT_URI, values)
-        } catch (_: Exception) {}
-    }
-
-    private fun writeSimulatedCallLog(cardInfo: String, durationSec: Int) {
-        try {
-            val phoneMatch = Regex("0[0-9]{8,9}").find(cardInfo.replace("-", "").replace(" ", ""))
-            val number = phoneMatch?.value ?: "0800000000"
-            val values = ContentValues().apply {
-                put(CallLog.Calls.NUMBER, number)
-                put(CallLog.Calls.DATE, System.currentTimeMillis())
-                put(CallLog.Calls.DURATION, durationSec)
-                put(CallLog.Calls.TYPE, CallLog.Calls.OUTGOING_TYPE)
-                put(CallLog.Calls.NEW, 1)
-            }
-            contentResolver.insert(CallLog.Calls.CONTENT_URI, values)
-        } catch (_: Exception) {}
     }
 
     override fun onInterrupt() { AutoCallState.isRunning = false }
