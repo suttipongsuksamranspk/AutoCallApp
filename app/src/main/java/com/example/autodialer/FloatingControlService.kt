@@ -53,7 +53,7 @@ class FloatingControlService : Service() {
 
         miniBubble = TextView(this).apply {
             text = "📞 ${AutoCallState.calledItems.size}"; textSize = 13f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
-            background = box("#1E222A", 24f, "#3B82F6"); setTextColor(Color.WHITE)
+            background = box("#991B1B", 24f, "#FCA5A5"); setTextColor(Color.WHITE)
             setPadding((16 * d).toInt(), (11 * d).toInt(), (16 * d).toInt(), (11 * d).toInt())
             visibility = View.GONE
         }
@@ -61,25 +61,21 @@ class FloatingControlService : Service() {
         dockPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#F5881326"), Color.parseColor("#F51C090D"))).apply {
-                cornerRadius = 18f * d
-                setStroke((1.5f * d).toInt(), Color.parseColor("#EF4444"))
+                cornerRadius = 18f * d; setStroke((1.5f * d).toInt(), Color.parseColor("#EF4444"))
             }
             setPadding((12 * d).toInt(), (11 * d).toInt(), (12 * d).toInt(), (13 * d).toInt())
             layoutParams = LinearLayout.LayoutParams(panelWidth, -2)
         }
 
-        // แถวที่ 1: จุดลาก + สถานะ + ยอดโทร/ข้าม
         val topRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (8 * d).toInt()) }
-        val dragHandle = TextView(this).apply { text = "⋮ "; textSize = 18f; setTextColor(Color.parseColor("#8A93A2")); setTypeface(null, Typeface.BOLD) }
-        val statusDot = TextView(this).apply { text = "● "; textSize = 13f; setTextColor(Color.parseColor("#8A93A2")) }
+        val dragHandle = TextView(this).apply { text = "⋮ "; textSize = 18f; setTextColor(Color.parseColor("#FCA5A5")); setTypeface(null, Typeface.BOLD) }
+        val miniBunny = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((42 * d).toInt(), (32 * d).toInt()).apply { setMargins(0, 0, (4 * d).toInt(), 0) } }
+        val statusDot = TextView(this).apply { text = "● "; textSize = 13f; setTextColor(Color.parseColor("#FCA5A5")) }
         val statusTxt = TextView(this).apply { text = "พร้อมรันงาน"; textSize = 12f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        val subTxt = TextView(this).apply { text = "โทร ${AutoCallState.calledItems.size} • ข้าม ${AutoCallState.skippedCount}"; textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#FBBF24")) }
-        val miniBunny = BunnyMascotView(this).apply {
-            layoutParams = LinearLayout.LayoutParams((42 * d).toInt(), (32 * d).toInt()).apply { setMargins(0, 0, (4 * d).toInt(), 0) }
-        }
+        val qInit = if (AutoCallState.dailyLimit > 0) "${AutoCallState.todayCount}/${AutoCallState.dailyLimit}" else "${AutoCallState.calledItems.size}"
+        val subTxt = TextView(this).apply { text = "โทร $qInit • ข้าม ${AutoCallState.skippedCount}"; textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#FBBF24")) }
         topRow.addView(dragHandle); topRow.addView(miniBunny); topRow.addView(statusDot); topRow.addView(statusTxt); topRow.addView(subTxt)
 
-        // แถวที่ 2: ปุ่มตั้งค่าด่วน 4 ปุ่ม (ซิม / เวลาตัด / เวลาพัก / ล้างยอด)
         val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (8 * d).toInt()) } }
         fun chipBtn(label: String, bg: String = "#2B303B"): Button = Button(this).apply {
             text = label; textSize = 10f; isAllCaps = false; setTypeface(null, Typeface.BOLD)
@@ -92,10 +88,9 @@ class FloatingControlService : Service() {
         val btnSimChip = chipBtn("ซิม: ปกติ").apply { setOnClickListener { sIdx = (sIdx + 1) % 3; AutoCallState.simMode = sims[sIdx]; text = "ซิม: ${sims[sIdx]}"; background = box(if (sIdx > 0) "#1D4ED8" else "#2B303B", 8f, "#475569") } }
         val btnTimeChip = chipBtn("ตัด: 5วิ").apply { setOnClickListener { tIdx = (tIdx + 1) % 4; AutoCallState.hangupDelayMs = timers[tIdx]; text = "ตัด: ${timerLabels[tIdx]}" } }
         val btnCoolChip = chipBtn("พัก: 1.5วิ").apply { setOnClickListener { cIdx = (cIdx + 1) % 4; AutoCallState.cooldownMs = cooldowns[cIdx]; text = "พัก: ${cooldownLabels[cIdx]}" } }
-        val btnClearChip = chipBtn("↺ ล้าง", "#3F2323").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); subTxt.text = "โทร 0 • ข้าม 0"; miniBubble.text = "📞 0"; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } }
+        val btnClearChip = chipBtn("↺ ล้าง", "#3F2323").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); val q = if (AutoCallState.dailyLimit > 0) "${AutoCallState.todayCount}/${AutoCallState.dailyLimit}" else "0"; subTxt.text = "โทร $q • ข้าม 0"; miniBubble.text = "📞 $q"; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } }
         chipRow.addView(btnSimChip); chipRow.addView(btnTimeChip); chipRow.addView(btnCoolChip); chipRow.addView(btnClearChip)
 
-        // แถวที่ 3: ปุ่มเลือกประเภทงาน 3 ปุ่ม (non COD / COD / ทั้งหมด)
         val tabRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (8 * d).toInt()) } }
         fun makeTab(label: String): Button = Button(this).apply {
             text = label; textSize = 12f; isAllCaps = false; setTypeface(null, Typeface.BOLD)
@@ -103,7 +98,6 @@ class FloatingControlService : Service() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((2 * d).toInt(), 0, (2 * d).toInt(), 0) }
         }
         val btnNonCod = makeTab("non COD"); val btnCod = makeTab("COD"); val btnAll = makeTab("ทั้งหมด")
-
         fun updateTabs(mode: String) {
             AutoCallState.filterMode = mode
             btnNonCod.background = box(if (mode == "Non-COD") "#2563EB" else "#2B303B", 9f); btnNonCod.setTextColor(if (mode == "Non-COD") Color.WHITE else Color.parseColor("#CBD5E1"))
@@ -114,7 +108,6 @@ class FloatingControlService : Service() {
         btnNonCod.setOnClickListener { updateTabs("Non-COD") }; btnCod.setOnClickListener { updateTabs("COD") }; btnAll.setOnClickListener { updateTabs("ทั้งหมด") }
         tabRow.addView(btnNonCod); tabRow.addView(btnCod); tabRow.addView(btnAll)
 
-        // แถวที่ 4: ปุ่มคำสั่งหลัก 4 ปุ่มสีขาวขอบมน (เริ่มโทร / หยุด / ย่อหน้าต่าง / ปิดถาวร)
         val actionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun makeWhiteBtn(label: String): Button = Button(this).apply {
             text = label; textSize = 11f; isAllCaps = false; setTypeface(null, Typeface.BOLD)
@@ -123,52 +116,33 @@ class FloatingControlService : Service() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins((2 * d).toInt(), 0, (2 * d).toInt(), 0) }
         }
 
-        val btnStart = makeWhiteBtn("▶ เริ่มโทร")
-        val btnStop = makeWhiteBtn("⏸ หยุด")
-        val btnMin = makeWhiteBtn("ย่อหน้าต่าง")
-        val btnClose = makeWhiteBtn("ปิดถาวร")
-
+        val btnStart = makeWhiteBtn("▶ เริ่มโทร"); val btnStop = makeWhiteBtn("⏸ หยุด"); val btnMin = makeWhiteBtn("ย่อหน้าต่าง"); val btnClose = makeWhiteBtn("ปิดถาวร")
         val flag = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-        val p = WindowManager.LayoutParams(-2, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; x = 0; y = (20 * d).toInt()
-        }
+        val p = WindowManager.LayoutParams(-2, -2, flag, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; x = 0; y = (20 * d).toInt() }
 
         btnStart.setOnClickListener {
             val authKey = getSharedPreferences("AutoCallAuth", Context.MODE_PRIVATE).getString("saved_key", "") ?: ""
             if (!AutoCallState.isAuthorized && authKey.isEmpty()) { Toast.makeText(this, "กรุณาล็อกอินในแอปหลักก่อน", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
             AutoCallState.isAuthorized = true; AutoCallState.isRunning = true; AutoCallState.isCallingNow = false; AutoCallState.emptyScrollCount = 0
             try {
-                if (wakeLock == null) {
-                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoCall::SmoothLock")
-                }
+                if (wakeLock == null) wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoCall::SmoothLock")
                 if (wakeLock?.isHeld == false) wakeLock?.acquire(4 * 60 * 60 * 1000L)
             } catch (_: Exception) {}
             p.flags = p.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; wm.updateViewLayout(rootContainer, p)
             statusDot.setTextColor(Color.parseColor("#22C55E")); statusTxt.text = "กำลังรันโทร..."
-            btnStart.background = box("#16A34A", 9f); btnStart.setTextColor(Color.WHITE)
-            miniBubble.background = box("#16A34A", 24f, "#FFFFFF")
+            btnStart.background = box("#16A34A", 9f); btnStart.setTextColor(Color.WHITE); miniBubble.background = box("#16A34A", 24f, "#FFFFFF")
         }
 
         btnStop.setOnClickListener {
             AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
             try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
             p.flags = p.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv(); wm.updateViewLayout(rootContainer, p)
-            statusDot.setTextColor(Color.parseColor("#8A93A2")); statusTxt.text = "หยุดพักชั่วคราว"
-            btnStart.background = box("#F8FAFC", 9f); btnStart.setTextColor(Color.parseColor("#0F172A"))
-            miniBubble.background = box("#1E222A", 24f, "#3B82F6")
+            statusDot.setTextColor(Color.parseColor("#FCA5A5")); statusTxt.text = "หยุดพักชั่วคราว"
+            btnStart.background = box("#F8FAFC", 9f); btnStart.setTextColor(Color.parseColor("#0F172A")); miniBubble.background = box("#991B1B", 24f, "#FCA5A5")
         }
 
-        btnMin.setOnClickListener {
-            dockPanel.visibility = View.GONE
-            miniBubble.visibility = View.VISIBLE
-            p.gravity = Gravity.CENTER_VERTICAL or Gravity.END
-            p.x = (12 * d).toInt(); p.y = 0
-            wm.updateViewLayout(rootContainer, p)
-        }
-
-        btnClose.setOnClickListener { AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
-            try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}; stopSelf() }
+        btnMin.setOnClickListener { dockPanel.visibility = View.GONE; miniBubble.visibility = View.VISIBLE; p.gravity = Gravity.CENTER_VERTICAL or Gravity.END; p.x = (12 * d).toInt(); p.y = 0; wm.updateViewLayout(rootContainer, p) }
+        btnClose.setOnClickListener { AutoCallState.isRunning = false; AutoCallState.isCallingNow = false; try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}; stopSelf() }
 
         actionRow.addView(btnStart); actionRow.addView(btnStop); actionRow.addView(btnMin); actionRow.addView(btnClose)
         dockPanel.addView(topRow); dockPanel.addView(chipRow); dockPanel.addView(tabRow); dockPanel.addView(actionRow)
@@ -190,47 +164,38 @@ class FloatingControlService : Service() {
             override fun onTouch(v: View, e: MotionEvent): Boolean {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> { ix = p.x; iy = p.y; tx = e.rawX; ty = e.rawY; moved = false; return true }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = (tx - e.rawX).toInt(); val dy = (e.rawY - ty).toInt()
-                        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) moved = true
-                        p.x = ix + dx; p.y = iy + dy; wm.updateViewLayout(rootContainer, p); return true
-                    }
-                    MotionEvent.ACTION_UP -> {
-                        if (!moved) {
-                            miniBubble.visibility = View.GONE; dockPanel.visibility = View.VISIBLE
-                            p.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; p.x = 0; p.y = (20 * d).toInt()
-                            wm.updateViewLayout(rootContainer, p)
-                        }
-                        return true
-                    }
+                    MotionEvent.ACTION_MOVE -> { val dx = (tx - e.rawX).toInt(); val dy = (e.rawY - ty).toInt(); if (Math.abs(dx) > 10 || Math.abs(dy) > 10) moved = true; p.x = ix + dx; p.y = iy + dy; wm.updateViewLayout(rootContainer, p); return true }
+                    MotionEvent.ACTION_UP -> { if (!moved) { miniBubble.visibility = View.GONE; dockPanel.visibility = View.VISIBLE; p.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; p.x = 0; p.y = (20 * d).toInt(); wm.updateViewLayout(rootContainer, p) }; return true }
                 }
                 return false
             }
         })
 
-        AutoCallState.onUpdate = { c -> subTxt.post { subTxt.text = "โทร $c • ข้าม ${AutoCallState.skippedCount}"; miniBubble.text = "📞 $c" } }
-        AutoCallState.onAutoStop = { r ->
-            btnStart.post {
-                statusDot.setTextColor(Color.parseColor("#8A93A2")); statusTxt.text = r
-                btnStart.background = box("#F8FAFC", 9f); btnStart.setTextColor(Color.parseColor("#0F172A"))
-                miniBubble.background = box("#1E222A", 24f, "#3B82F6")
-            }
-        }
+        AutoCallState.onUpdate = { c -> subTxt.post { val q = if (AutoCallState.dailyLimit > 0) "${AutoCallState.todayCount}/${AutoCallState.dailyLimit}" else "$c"; subTxt.text = "โทร $q • ข้าม ${AutoCallState.skippedCount}"; miniBubble.text = "📞 $q" } }
+        AutoCallState.onAutoStop = { r -> btnStart.post { statusDot.setTextColor(Color.parseColor("#FCA5A5")); statusTxt.text = r; btnStart.background = box("#F8FAFC", 9f); btnStart.setTextColor(Color.parseColor("#0F172A")); miniBubble.background = box("#991B1B", 24f, "#FCA5A5") } }
         wm.addView(rootContainer, p)
     }
 
-    override fun onDestroy() { super.onDestroy(); if (::rootContainer.isInitialized) wm.removeView(rootContainer) }
+    override fun onDestroy() { super.onDestroy(); try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}; if (::rootContainer.isInitialized) wm.removeView(rootContainer) }
 }
 
 object AutoCallState {
     var isRunning = false; var isCallingNow = false; var isAuthorized = false; var autoSpeaker = true
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L
-    var emptyScrollCount = 0; var skippedCount = 0
+    var emptyScrollCount = 0; var skippedCount = 0; var dailyLimit = -1; var todayCount = 0
     val calledItems = java.util.HashSet<String>()
     var onUpdate: ((Int) -> Unit)? = null; var onAutoStop: ((String) -> Unit)? = null
-    
 
-    fun loadHistory(ctx: Context) { calledItems.clear(); calledItems.addAll(ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getStringSet("called", emptySet()) ?: emptySet()) }
-    fun addHistory(ctx: Context, key: String) { calledItems.add(key); ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", java.util.HashSet(calledItems)).apply() }
+    fun todayKey(): String = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+    fun loadHistory(ctx: Context) {
+        val sp = ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE)
+        calledItems.clear(); calledItems.addAll(sp.getStringSet("called", emptySet()) ?: emptySet())
+        dailyLimit = ctx.getSharedPreferences("AutoCallAuth", Context.MODE_PRIVATE).getInt("daily_limit", -1)
+        todayCount = sp.getInt("quota_" + todayKey(), 0)
+    }
+    fun addHistory(ctx: Context, key: String) {
+        calledItems.add(key); todayCount++
+        ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().putStringSet("called", java.util.HashSet(calledItems)).putInt("quota_" + todayKey(), todayCount).apply()
+    }
     fun clearHistory(ctx: Context) { calledItems.clear(); skippedCount = 0; ctx.getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).edit().remove("called").apply() }
 }
