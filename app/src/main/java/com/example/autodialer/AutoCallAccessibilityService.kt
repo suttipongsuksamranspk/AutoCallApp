@@ -66,11 +66,24 @@ class AutoCallAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {}
         }
 
-        if (pkg.isNotEmpty() && pkg != packageName && !pkg.contains("dialer", true) &&
-            !pkg.contains("telecom", true) && !pkg.contains("incallui", true) &&
-            !pkg.contains("contacts", true) && !pkg.contains("launcher", true) &&
-            !pkg.contains("systemui", true)) {
-            lastWorkAppPackage = pkg
+        val isPhoneUi = pkg.contains("dialer", true) || pkg.contains("telecom", true) || pkg.contains("incallui", true) || pkg.contains("contacts", true)
+        val isSystemUi = pkg.contains("launcher", true) || pkg.contains("systemui", true) || pkg == packageName
+
+        if (pkg.isNotEmpty() && !isPhoneUi && !isSystemUi) {
+            if (lastWorkAppPackage == null && AutoCallState.isRunning) {
+                lastWorkAppPackage = pkg
+            } else if (lastWorkAppPackage != null && pkg != lastWorkAppPackage && AutoCallState.isRunning) {
+                hangupRunnable?.let { handler.removeCallbacks(it) }
+                AutoCallState.isRunning = false
+                AutoCallState.isCallingNow = false
+                AutoCallState.onAutoStop?.invoke("สลับแอปอื่น • หยุดพักอัตโนมัติ")
+                return
+            }
+        }
+        if (pkg.contains("launcher", true) && AutoCallState.isRunning && !AutoCallState.isCallingNow) {
+            AutoCallState.isRunning = false
+            AutoCallState.onAutoStop?.invoke("ออกหน้าโฮม • หยุดพักอัตโนมัติ")
+            return
         }
 
         if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
@@ -90,7 +103,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {}
 
         // หากเผลอหลุดเข้าหน้ารายละเอียด ให้กดย้อนกลับทันที
-        if (hasText(root, "รายละเอียดพัสดุ") || hasText(root, "ข้อมูลพัสดุ") || hasText(root, "รายละเอียดงาน") || hasText(root, "ข้อมูลผู้รับ")) {
+        if (hasText(root, "รายละเอียดพัสดุ") || hasText(root, "ข้อมูลพัสดุ") || hasText(root, "รายละเอียดงาน") || hasText(root, "ข้อมูลผู้รับ") || hasText(root, "ที่อยู่ผู้รับ") || hasText(root, "เซ็นรับ") || hasText(root, "ปัญหาการส่ง")) {
             performGlobalAction(GLOBAL_ACTION_BACK)
             return
         }
@@ -121,7 +134,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         val dm = resources.displayMetrics
         val minTop = (dm.heightPixels * 0.16f).toInt()
         val maxBottom = (dm.heightPixels * 0.88f).toInt()
-        val minRight = (dm.widthPixels * 0.78f).toInt()
+        val minRight = (dm.widthPixels * 0.82f).toInt()
 
         val allNodes = ArrayList<AccessibilityNodeInfo>()
         collect(root, allNodes)
@@ -131,7 +144,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         for (n in allNodes) {
             val r = Rect(); n.getBoundsInScreen(r)
             if (r.top < minTop || r.bottom > maxBottom) continue
-            if (r.left >= minRight && r.width() in 40..170 && r.height() in 40..170) {
+            if (r.left >= minRight && r.right >= (dm.widthPixels * 0.91f).toInt() && r.width() in 42..155 && r.height() in 42..155 && Math.abs(r.width() - r.height()) < 45) {
                 if (n.isClickable || (n.parent?.isClickable == true) || n.className?.contains("Image") == true) {
                     candidates.add(Pair(n, r))
                 }
