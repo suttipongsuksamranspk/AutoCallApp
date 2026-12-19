@@ -4,11 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.ContentValues
-import android.content.ContentValues
 import android.content.Intent
-import android.provider.CallLog
-import android.provider.CallLog
 import android.graphics.Path
 import android.graphics.Rect
 import android.media.AudioManager
