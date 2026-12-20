@@ -216,14 +216,14 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     private fun handleSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
-        if (!hasText(root, "เลือก SIM") && !hasText(root, "Select SIM")) return false
+        if (!hasText(root, "เลือก SIM") && !hasText(root, "Select SIM") && !hasText(root, "กรุณาเลือกซิม") && !hasText(root, "เลือกซิม")) return false
         if (simClickLock) return true
         val clickables = ArrayList<AccessibilityNodeInfo>()
         collectClickables(root, clickables)
         val simButtons = clickables.filter { node ->
             val texts = ArrayList<String>(); readAll(node, texts)
             val joined = texts.joinToString(" ")
-            joined.isNotEmpty() && !joined.contains("ยกเลิก") && !joined.contains("Cancel", true)
+            joined.isNotEmpty() && !joined.contains("ยกเลิก") && !joined.contains("Cancel", true) && !joined.contains("กรุณาเลือก")
         }
         val targetIndex = if (targetSim == "ซิม 1") 0 else 1
         simClickLock = true
