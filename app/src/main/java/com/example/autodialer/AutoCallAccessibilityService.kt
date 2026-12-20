@@ -66,7 +66,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             } catch (_: Exception) {}
         }
 
-        val isPhoneUi = pkg.contains("dialer", true) || pkg.contains("telecom", true) || pkg.contains("incallui", true) || pkg.contains("contacts", true) || pkg.contains("phone", true) || pkg.contains("call", true) || pkg.contains("miui", true) || hasText(root, "เลือก SIM") || hasText(root, "Select SIM")
+        val isPhoneUi = pkg.contains("dialer", true) || pkg.contains("telecom", true) || pkg.contains("incallui", true) || pkg.contains("contacts", true) || pkg.contains("phone", true) || pkg.contains("call", true) || pkg.contains("miui", true) || hasText(root, "เลือก SIM") || hasText(root, "Select SIM") || hasText(root, "กรุณาเลือกซิม") || hasText(root, "เลือกซิม")
         val isSystemUi = pkg.contains("launcher", true) || pkg.contains("systemui", true) || pkg == packageName
 
         if (pkg.isNotEmpty() && !isPhoneUi && !isSystemUi) {
@@ -229,20 +229,34 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     private fun handleSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
-        if (!hasText(root, "เลือก SIM") && !hasText(root, "Select SIM")) return false
+        if (!hasText(root, "เลือก SIM") && !hasText(root, "Select SIM") && !hasText(root, "กรุณาเลือกซิม") && !hasText(root, "เลือกซิม")) return false
         if (simClickLock) return true
-        val clickables = ArrayList<AccessibilityNodeInfo>()
-        collectClickables(root, clickables)
-        val simButtons = clickables.filter { node ->
-            val texts = ArrayList<String>(); readAll(node, texts)
-            val joined = texts.joinToString(" ")
-            joined.isNotEmpty() && !joined.contains("ยกเลิก") && !joined.contains("Cancel", true)
+        val dm = resources.displayMetrics
+        val allNodes = ArrayList<AccessibilityNodeInfo>()
+        collect(root, allNodes)
+        val rows = ArrayList<Pair<AccessibilityNodeInfo, Rect>>()
+        for (n in allNodes) {
+            val r = Rect(); n.getBoundsInScreen(r)
+            if (r.top > dm.heightPixels * 0.55f && r.bottom < dm.heightPixels * 0.90f && r.width() > dm.widthPixels * 0.5f && r.height() in 60..240) {
+                val texts = ArrayList<String>(); readAll(n, texts)
+                val joined = texts.joinToString(" ")
+                if (joined.isNotEmpty() && !joined.contains("ยกเลิก") && !joined.contains("Cancel", true) && !joined.contains("กรุณาเลือก") && !joined.contains("เลือก SIM")) {
+                    if (rows.none { (_, pr) -> Math.abs(pr.centerY() - r.centerY()) < 40 }) {
+                        rows.add(Pair(n, r))
+                    }
+                }
+            }
         }
+        rows.sortBy { it.second.top }
         val targetIndex = if (targetSim == "ซิม 1") 0 else 1
         simClickLock = true
         handler.postDelayed({ simClickLock = false }, 1500L)
-        if (simButtons.size > targetIndex) {
-            simButtons[targetIndex].performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        if (rows.size > targetIndex) {
+            val (node, rect) = rows[targetIndex]
+            if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                val path = Path(); path.moveTo(rect.exactCenterX(), rect.exactCenterY())
+                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 70)).build(), null, null)
+            }
             return true
         }
         return false
