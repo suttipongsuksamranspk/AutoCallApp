@@ -91,7 +91,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (hasText(root, "รายละเอียดพัสดุ") || hasText(root, "ข้อมูลพัสดุ") || hasText(root, "รายละเอียดงาน") || hasText(root, "ข้อมูลผู้รับ") || hasText(root, "ที่อยู่ผู้รับ")) {
+        if (!hasText(root, "รอนำจ่าย") && !hasText(root, "ยังไม่โทร") && (hasText(root, "เซ็นรับ") || hasText(root, "ปัญหา") || hasText(root, "รายละเอียด") || hasText(root, "ข้อมูลผู้รับ") || hasText(root, "ที่อยู่ผู้รับ") || hasText(root, "โทรออก"))) {
             performGlobalAction(GLOBAL_ACTION_BACK)
             return
         }
@@ -131,7 +131,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         for (n in allNodes) {
             val r = Rect(); n.getBoundsInScreen(r)
             if (r.top < minTop || r.bottom > maxBottom) continue
-            if (r.left >= minRight && r.right >= (dm.widthPixels * 0.88f).toInt() && r.width() in 40..165 && r.height() in 40..165) {
+            if (r.left >= minRight && r.right >= (dm.widthPixels * 0.88f).toInt() && r.width() in 42..145 && r.height() in 42..145) {
                 if (n.isClickable || (n.parent?.isClickable == true) || n.className?.contains("Image") == true) {
                     candidates.add(Pair(n, r))
                 }
@@ -176,7 +176,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             AutoCallState.addHistory(this, key)
             AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
 
-            val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
+            val path = Path(); path.moveTo(resources.displayMetrics.widthPixels * 0.908f, r.exactCenterY())
             dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 65)).build(), null, null)
 
             val task = Runnable { hangupAndVerify() }
@@ -223,7 +223,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val btn = simButtons[targetIndex]
             if (!btn.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 val r = Rect(); btn.getBoundsInScreen(r)
-                val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
+                val path = Path(); path.moveTo(resources.displayMetrics.widthPixels * 0.908f, r.exactCenterY())
                 dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 65)).build(), null, null)
             }
             return true
