@@ -24,60 +24,56 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private var lastWorkAppPackage: String? = null
     private var hangupRunnable: Runnable? = null
     private var callStartTimeMs = 0L
-    private var lastSignTimeMs = 0L
 
     private val heartbeat = object : Runnable {
         override fun run() {
             if (AutoCallState.isRunning) {
-                if (AutoCallState.isCallingNow && callStartTimeMs > 0L && (System.currentTimeMillis() - callStartTimeMs > 12000L)) {
+                if (AutoCallState.isCallingNow && callStartTimeMs > 0L && (System.currentTimeMillis() - callStartTimeMs > 9500L)) {
                     AutoCallState.isCallingNow = false
                     callStartTimeMs = 0L
                     returnToWorkApp()
                 }
                 if (!AutoCallState.isCallingNow) {
-                    val root = rootInActiveWindow
-                    if (root != null) runNext(root)
+                    rootInActiveWindow?.let { runNext(it) }
                 }
             }
-            handler.postDelayed(this, 950L)
+            handler.postDelayed(this, 700L)
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         handler.post(heartbeat)
-        
     }
 
     @SuppressLint("MissingPermission", "DEPRECATION")
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!AutoCallState.isRunning) return
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: ""
 
-        if (AutoCallState.isRunning) {
-            try {
-                val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-                if (tel.callState == TelephonyManager.CALL_STATE_RINGING) {
-                    hangupRunnable?.let { handler.removeCallbacks(it) }
-                    AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
-                    AutoCallState.onAutoStop?.invoke("มีสายโทรเข้า! หยุดอัตโนมัติ")
-                    return
-                }
-            } catch (_: Exception) {}
-        }
+        try {
+            val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            if (tel.callState == TelephonyManager.CALL_STATE_RINGING) {
+                hangupRunnable?.let { handler.removeCallbacks(it) }
+                AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
+                AutoCallState.onAutoStop?.invoke("มีสายโทรเข้า! หยุดอัตโนมัติ")
+                return
+            }
+        } catch (_: Exception) {}
 
         if (pkg.isNotEmpty() && pkg != packageName && !pkg.contains("dialer", true) &&
             !pkg.contains("telecom", true) && !pkg.contains("incallui", true) &&
             !pkg.contains("contacts", true) && !pkg.contains("launcher", true) &&
-            !pkg.contains("systemui", true)) {
+            !pkg.contains("systemui", true) && !pkg.contains("phone", true)) {
             lastWorkAppPackage = pkg
         }
 
-        if (AutoCallState.isRunning && AutoCallState.simMode != "ปกติ") {
-            if (handleSimDialog(root, AutoCallState.simMode)) return
+        if (AutoCallState.simMode != "ปกติ") {
+            if (handleUniversalSimDialog(root, AutoCallState.simMode)) return
         }
 
-        if (AutoCallState.isRunning && !AutoCallState.isCallingNow) {
+        if (!AutoCallState.isCallingNow) {
             runNext(root)
         }
     }
@@ -89,8 +85,13 @@ class AutoCallAccessibilityService : AccessibilityService() {
             if (tel.callState != TelephonyManager.CALL_STATE_IDLE) return
         } catch (_: Exception) {}
 
-        // หากเผลอหลุดเข้าหน้ารายละเอียด ให้กดย้อนกลับทันที
-        if (hasText(root, "รายละเอียดพัสดุ") || hasText(root, "ข้อมูลพัสดุ") || hasText(root, "รายละเอียดงาน") || hasText(root, "ข้อมูลผู้รับ")) {
+        if (AutoCallState.dailyLimit > 0 && AutoCallState.todayCount >= AutoCallState.dailyLimit) {
+            AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
+            playBeep(); AutoCallState.onAutoStop?.invoke("ครบโควตา ${AutoCallState.dailyLimit} สาย/วัน แล้ว")
+            return
+        }
+
+        if (hasText(root, "รายละเอียดAWB") || hasText(root, "รายละเอียดพัสดุ") || hasText(root, "ประเภทการเซ็นรับ") || hasText(root, "ข้อมูลผู้รับ") || hasText(root, "ที่อยู่ผู้รับ")) {
             performGlobalAction(GLOBAL_ACTION_BACK)
             return
         }
@@ -101,17 +102,17 @@ class AutoCallAccessibilityService : AccessibilityService() {
             handler.postDelayed({
                 if (AutoCallState.isRunning) {
                     AutoCallState.emptyScrollCount++
-                    if (AutoCallState.emptyScrollCount >= 8) {
+                    if (AutoCallState.emptyScrollCount >= 7) {
                         AutoCallState.isRunning = false; AutoCallState.isCallingNow = false; AutoCallState.emptyScrollCount = 0
                         playBeep(); AutoCallState.onAutoStop?.invoke("โทรครบทุกรายการแล้ว!")
                     } else {
                         scroll()
-                        handler.postDelayed({ AutoCallState.isCallingNow = false }, 1350L)
+                        handler.postDelayed({ AutoCallState.isCallingNow = false }, 1000L)
                     }
                 } else {
                     AutoCallState.isCallingNow = false
                 }
-            }, 600L)
+            }, 350L)
         } else {
             AutoCallState.emptyScrollCount = 0
         }
@@ -119,43 +120,35 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
     private fun scanTopToBottom(root: AccessibilityNodeInfo): Boolean {
         val dm = resources.displayMetrics
-        val minTop = (dm.heightPixels * 0.16f).toInt()
-        val maxBottom = (dm.heightPixels * 0.88f).toInt()
-        val minRight = (dm.widthPixels * 0.78f).toInt()
+        val minTop = (dm.heightPixels * 0.15f).toInt()
+        val maxBottom = (dm.heightPixels * 0.91f).toInt()
+        val minLeft = (dm.widthPixels * 0.80f).toInt()
+        val minRight = (dm.widthPixels * 0.88f).toInt()
 
         val allNodes = ArrayList<AccessibilityNodeInfo>()
         collect(root, allNodes)
 
-        // 1. รวบรวมไอคอนฝั่งขวาทั้งหมดพร้อมกรอบพิกัด
         val candidates = ArrayList<Pair<AccessibilityNodeInfo, Rect>>()
         for (n in allNodes) {
             val r = Rect(); n.getBoundsInScreen(r)
             if (r.top < minTop || r.bottom > maxBottom) continue
-            if (r.left >= minRight && r.width() in 40..170 && r.height() in 40..170) {
+            if (r.left >= minLeft && r.right >= minRight && r.width() in 36..170 && r.height() in 36..170) {
                 if (n.isClickable || (n.parent?.isClickable == true) || n.className?.contains("Image") == true) {
                     candidates.add(Pair(n, r))
                 }
             }
         }
 
-        // 2. เรียงลำดับจากบนลงล่าง (top น้อย -> มาก)
         candidates.sortBy { it.second.top }
 
-        // 3. เลือกเฉพาะไอคอนที่อยู่ "ขวาสุด" ของแต่ละแถว (ตัดปุ่มแผนที่และปุ่มตกใจทิ้ง)
         val phoneIcons = ArrayList<Pair<AccessibilityNodeInfo, Rect>>()
         for ((n, r) in candidates) {
-            val hasMoreRightInSameRow = candidates.any { (_, or) ->
-                Math.abs(or.centerY() - r.centerY()) < 35 && or.centerX() > r.centerX() + 15
-            }
-            if (!hasMoreRightInSameRow) {
-                // ป้องกันการเก็บโหนดซ้อนในจุดเดียวกัน
-                if (phoneIcons.none { (_, pr) -> Math.abs(pr.centerY() - r.centerY()) < 35 }) {
-                    phoneIcons.add(Pair(n, r))
-                }
+            val hasMoreRight = candidates.any { (_, or) -> Math.abs(or.centerY() - r.centerY()) < 35 && or.centerX() > r.centerX() + 12 }
+            if (!hasMoreRight && phoneIcons.none { (_, pr) -> Math.abs(pr.centerY() - r.centerY()) < 35 }) {
+                phoneIcons.add(Pair(n, r))
             }
         }
 
-        // 4. ไล่โทรทีละใบจากบนลงล่างตามลำดับเป๊ะๆ
         for ((n, r) in phoneIcons) {
             val cardTexts = ArrayList<String>()
             var p = n.parent; var dep = 0
@@ -184,13 +177,12 @@ class AutoCallAccessibilityService : AccessibilityService() {
             AutoCallState.addHistory(this, key)
             AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
 
-            // จิ้มตรงกลางไอคอนโทรศัพท์ใบนั้นโดยตรง (ไม่แตะ parent เพื่อไม่ให้เปิดดูรายละเอียดงาน)
             val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
-            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 75)).build(), null, null)
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 65)).build(), null, null)
 
             val task = Runnable { hangupAndVerify() }
             hangupRunnable = task
-            handler.postDelayed(task, AutoCallState.hangupDelayMs + 2000L)
+            handler.postDelayed(task, AutoCallState.hangupDelayMs + 1600L)
             return true
         }
         return false
@@ -206,30 +198,39 @@ class AutoCallAccessibilityService : AccessibilityService() {
         rootInActiveWindow?.let { clickHangup(it) }
 
         val dm = resources.displayMetrics
-        val p = Path(); p.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.828f)
-        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 120)).build(), null, null)
+        val p = Path(); p.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.835f)
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 90)).build(), null, null)
 
         handler.postDelayed({
             returnToWorkApp()
             handler.postDelayed({ AutoCallState.isCallingNow = false; callStartTimeMs = 0L }, AutoCallState.cooldownMs)
-        }, 700L)
+        }, 550L)
     }
 
-    private fun handleSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
-        if (!hasText(root, "เลือก SIM") && !hasText(root, "Select SIM") && !hasText(root, "กรุณาเลือกซิม") && !hasText(root, "เลือกซิม")) return false
+    private fun handleUniversalSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
+        val isSimDialog = hasText(root, "เลือก SIM") || hasText(root, "Select SIM") ||
+            hasText(root, "กรุณาเลือกซิม") || hasText(root, "เลือกซิม") || hasText(root, "Choose SIM")
+        if (!isSimDialog) return false
         if (simClickLock) return true
+
         val clickables = ArrayList<AccessibilityNodeInfo>()
         collectClickables(root, clickables)
         val simButtons = clickables.filter { node ->
             val texts = ArrayList<String>(); readAll(node, texts)
             val joined = texts.joinToString(" ")
-            joined.isNotEmpty() && !joined.contains("ยกเลิก") && !joined.contains("Cancel", true) && !joined.contains("กรุณาเลือก")
+            joined.isNotEmpty() && !joined.contains("ยกเลิก") && !joined.contains("Cancel", true) && !joined.contains("กรุณาเลือก") && !joined.contains("เลือก SIM")
         }
         val targetIndex = if (targetSim == "ซิม 1") 0 else 1
         simClickLock = true
-        handler.postDelayed({ simClickLock = false }, 1500L)
+        handler.postDelayed({ simClickLock = false }, 1200L)
+
         if (simButtons.size > targetIndex) {
-            simButtons[targetIndex].performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            val btn = simButtons[targetIndex]
+            if (!btn.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                val r = Rect(); btn.getBoundsInScreen(r)
+                val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
+                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 65)).build(), null, null)
+            }
             return true
         }
         return false
@@ -237,7 +238,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
     private fun clickHangup(node: AccessibilityNodeInfo): Boolean {
         val t = node.text?.toString() ?: ""; val d = node.contentDescription?.toString() ?: ""
-        if (t.contains("วางสาย") || d.contains("วางสาย") || t.contains("สิ้นสุด") || d.contains("สิ้นสุด") || d.contains("End", true)) {
+        if (t.contains("วางสาย") || d.contains("วางสาย") || t.contains("สิ้นสุด") || d.contains("End", true) || d.contains("Decline", true)) {
             if (node.isClickable) { node.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }
             var p = node.parent
             while (p != null) { if (p.isClickable) { p.performAction(AccessibilityNodeInfo.ACTION_CLICK); return true }; p = p.parent }
@@ -273,7 +274,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         val p = Path()
         p.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.65f)
         p.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.46f)
-        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 350)).build(), null, null)
+        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 320)).build(), null, null)
     }
 
     @Suppress("DEPRECATION")
