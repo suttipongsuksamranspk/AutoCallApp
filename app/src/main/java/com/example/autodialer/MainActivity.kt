@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 val latestVer = conn.inputStream.bufferedReader().readText().trim()
-                val curVer = "V48.1"
+                val curVer = "V48.2"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V48.1  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V48.2  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 
@@ -184,7 +184,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this@MainActivity, "❌ เครื่องนี้เคยรับสิทธิ์ทดลองใช้ฟรีไปแล้ว", Toast.LENGTH_LONG).show()
                 } else {
                     val expMs = System.currentTimeMillis() + 86400000L
-                    prefs.edit().putBoolean(usedKey, true).putLong("trial_expire_ms", expMs).apply()
+                    prefs.edit().putBoolean(usedKey, true).putLong("trial_expire_ms", expMs).putString("saved_key", "TRIAL_24H").putString("saved_exp", "ทดลองใช้ 24 ชม.").apply()
                     AutoCallState.isAuthorized = true; AutoCallState.isTrialMode = true; AutoCallState.dailyLimit = 15
                     AutoCallState.expireDate = "ทดลองใช้ 24 ชม."
                     Toast.makeText(this@MainActivity, "✅ เปิดสิทธิ์ทดลองใช้ฟรี 24 ชม. (15 สาย) สำเร็จ!", Toast.LENGTH_LONG).show()
