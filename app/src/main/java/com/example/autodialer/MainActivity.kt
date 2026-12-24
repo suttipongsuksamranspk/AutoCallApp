@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 val latestVer = conn.inputStream.bufferedReader().readText().trim()
-                val curVer = "V49"
+                val curVer = "V50"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V49  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V50  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 
@@ -218,7 +218,9 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (10 * d).toInt(), 0, 0) }
             setOnClickListener { checkOnlineUpdate(true) }
         }
-        root.addView(btnUpdate); mainCard.addView(b2); mainCard.addView(b3); mainCard.addView(b4); mainCard.addView(bOut)
+        root.addView(btnUpdate)
+        val btnAdmin = Button(this).apply { text = "👑 โหมดผู้ดูแลระบบ (Admin Panel)"; textSize = 14f; isAllCaps = false; setTextColor(Color.BLACK); setTypeface(null, Typeface.BOLD); background = GradientDrawable().apply { setColor(Color.parseColor("#FACC15")); cornerRadius = 12f * d }; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (8 * d).toInt(), 0, 0) }; visibility = if (AutoCallState.isAuthorized && (AutoCallState.activeKey == "SPK258025" || getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getString("saved_key", "") == "SPK258025")) View.VISIBLE else View.GONE; setOnClickListener { AdminPanelDialog.show(this@MainActivity) } }
+        root.addView(btnAdmin); mainCard.addView(b2); mainCard.addView(b3); mainCard.addView(b4); mainCard.addView(bOut)
         root.addView(loginCard); root.addView(mainCard); scroll.addView(root); frame.addView(scroll); setContentView(frame)
 
         fun verify(k: String) {
