@@ -95,6 +95,7 @@ class FloatingControlService : Service() {
                 background = box(if (AutoCallState.blockIncoming) "#B91C1C" else "#2B303B", 8f, "#475569")
             }
         }
+        
         val btnClearChip = chipBtn("↺ ล้าง", "#3F2323").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); val q = if (AutoCallState.dailyLimit > 0) "${AutoCallState.todayCount}/${AutoCallState.dailyLimit}" else "0"; subTxt.text = "โทร $q • ข้าม 0"; miniBubble.text = "📞 $q"; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } }
         chipRow.addView(btnSimChip); chipRow.addView(btnTimeChip); chipRow.addView(btnCoolChip); chipRow.addView(btnInChip); chipRow.addView(btnClearChip)
 
@@ -130,7 +131,9 @@ class FloatingControlService : Service() {
         btnStart.setOnClickListener {
             val authKey = getSharedPreferences("AutoCallAuth", Context.MODE_PRIVATE).getString("saved_key", "") ?: ""
             if (!AutoCallState.isAuthorized && authKey.isEmpty()) { Toast.makeText(this, "กรุณาล็อกอินในแอปหลักก่อน", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-            AutoCallState.batchCounter = 0; AutoCallState.isAuthorized = true; AutoCallState.isRunning = true;
+            AutoCallState.batchCounter = 0
+            AutoCallState.isAuthorized = true
+            AutoCallState.isRunning = true
             Thread {
                 try {
                     if (AutoCallState.isTrialMode) {
