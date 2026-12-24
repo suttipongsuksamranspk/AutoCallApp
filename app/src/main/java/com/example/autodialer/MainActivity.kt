@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val verUrl = "https://githubusercontent.com" + System.currentTimeMillis()
                 val latestVer = java.net.URL(verUrl).readText().trim()
-                val curVer = "V45"
+                val curVer = "V45.1"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -109,7 +109,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V45  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V45.1  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 
@@ -137,6 +137,7 @@ class MainActivity : AppCompatActivity() {
         val b3 = Button(this).apply { text = "⚙️  3. เปิดสิทธิ์การเข้าถึง (Accessibility)"; setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }; style(b3, "#2A2A2A", "#1F1F1F", "#FFFFFF", "#4B5563")
         val b4 = Button(this).apply { text = "🚀  4. เปิดแถบควบคุมลอยบนหน้าจอ"; setTypeface(null, Typeface.BOLD); setOnClickListener { if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this@MainActivity)) { AutoCallState.isAuthorized = true; startService(Intent(this@MainActivity, FloatingControlService::class.java)); Toast.makeText(this@MainActivity, "เปิดแถบควบคุมแล้ว", Toast.LENGTH_SHORT).show() } else Toast.makeText(this@MainActivity, "กรุณาเปิดสิทธิ์ข้อ 2 ก่อน", Toast.LENGTH_SHORT).show() } }; style(b4, "#DC2626", "#991B1B", "#FFFFFF", "#FCA5A5")
         val bOut = Button(this).apply { text = "ออกจากระบบ / เปลี่ยนรหัสผ่าน"; setOnClickListener { prefs.edit().remove("saved_key").apply(); AutoCallState.isAuthorized = false; AutoCallState.isRunning = false; stopService(Intent(this@MainActivity, FloatingControlService::class.java)); mainCard.visibility = View.GONE; loginCard.visibility = View.VISIBLE } }; style(bOut, "#181818", "#121212", "#9CA3AF", "#374151")
+        root.addView(makeBtn("🔄 เช็กอัปเดตออนไลน์ (V45.1)", "#0369A1") { checkOnlineUpdate(true) })
 
         mainCard.addView(b1); mainCard.addView(b2); mainCard.addView(b3); mainCard.addView(b4); mainCard.addView(bOut)
         root.addView(loginCard); root.addView(mainCard); scroll.addView(root); frame.addView(scroll); setContentView(frame)
