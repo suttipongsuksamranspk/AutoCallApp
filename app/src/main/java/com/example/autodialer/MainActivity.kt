@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (8 * d).toInt(), 0, 0) }
             setOnClickListener {
                 val prefs = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE)
-                val usedKey = "trial_used_$deviceId"
+                val usedKey = "trial_used_device"
                 if (prefs.getBoolean(usedKey, false)) {
                     Toast.makeText(this@MainActivity, "❌ เครื่องนี้เคยรับสิทธิ์ทดลองใช้ฟรีไปแล้ว", Toast.LENGTH_LONG).show()
                 } else {
@@ -196,8 +196,9 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (8 * d).toInt(), 0, 0) }
             setOnClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("DeviceID", deviceId))
-                Toast.makeText(this@MainActivity, "คัดลอกรหัสเครื่อง [$deviceId] แล้ว! นำไปวางส่งให้แอดมินได้เลย", Toast.LENGTH_LONG).show()
+                val idTxt = deviceIdTxt.text.toString().substringAfter(": ").trim()
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("DeviceID", idTxt))
+                Toast.makeText(this@MainActivity, "คัดลอกรหัสเครื่อง [$idTxt] แล้ว! นำไปวางส่งให้แอดมินได้เลย", Toast.LENGTH_LONG).show()
             }
         }
         root.addView(btnContact)
