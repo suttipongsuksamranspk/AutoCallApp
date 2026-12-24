@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.Vibrator
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -50,10 +51,15 @@ class AutoCallAccessibilityService : AccessibilityService() {
             try {
                 val tel = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
                 if (tel.callState == TelephonyManager.CALL_STATE_RINGING) {
-                    hangupRunnable?.let { handler.removeCallbacks(it) }
-                    AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
-                    AutoCallState.onAutoStop?.invoke("มีสายโทรเข้า! หยุดอัตโนมัติ")
-                    return
+                    if (AutoCallState.blockIncoming) {
+                        try { val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall() } catch (_: Exception) {}
+                        return
+                    } else {
+                        hangupRunnable?.let { handler.removeCallbacks(it) }
+                        AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
+                        AutoCallState.onAutoStop?.invoke("มีสายโทรเข้า! หยุดอัตโนมัติ")
+                        return
+                    }
                 }
             } catch (_: Exception) {}
 
@@ -189,7 +195,10 @@ class AutoCallAccessibilityService : AccessibilityService() {
         val dm = resources.displayMetrics
         val p = Path(); p.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.835f)
         dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 90)).build(), null, null)
-        handler.postDelayed({ returnToWorkApp(); handler.postDelayed({ AutoCallState.isCallingNow = false; callStartTimeMs = 0L }, AutoCallState.cooldownMs) }, 550L)
+        handler.postDelayed({ returnToWorkApp(); AutoCallState.batchCounter++
+            val extraRest = if (AutoCallState.batchCounter % 20 == 0) 12000L else 0L
+            if (extraRest > 0L) AutoCallState.onAutoStop?.invoke("พักเบรกกันซิมบล็อก 12 วิ (ครบ 20 สาย)...")
+            handler.postDelayed({ AutoCallState.isCallingNow = false; callStartTimeMs = 0L }, AutoCallState.cooldownMs + extraRest) }, 550L)
     }
 
     private fun handleUniversalSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
@@ -246,6 +255,16 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun playBeep() {
         try { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100).startTone(ToneGenerator.TONE_PROP_BEEP2, 600) } catch (_: Exception) {}
         try { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(400L) } catch (_: Exception) {}
+    }
+
+    override fun onKeyEvent(event: KeyEvent?): Boolean {
+        if (AutoCallState.isRunning && event?.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && event.action == KeyEvent.ACTION_DOWN) {
+            hangupRunnable?.let { handler.removeCallbacks(it) }
+            AutoCallState.isRunning = false; AutoCallState.isCallingNow = false
+            AutoCallState.onAutoStop?.invoke("กดปุ่มลดเสียง • หยุดฉุกเฉิน")
+            return true
+        }
+        return super.onKeyEvent(event)
     }
 
     override fun onInterrupt() { AutoCallState.isRunning = false }

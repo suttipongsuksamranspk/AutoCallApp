@@ -52,8 +52,11 @@ class MainActivity : AppCompatActivity() {
         Thread {
             try {
                 val verUrl = "https://githubusercontent.com" + System.currentTimeMillis()
-                val latestVer = java.net.URL(verUrl).readText().trim()
-                val curVer = "V45.1"
+                val conn = java.net.URL(verUrl).openConnection() as java.net.HttpURLConnection
+                conn.setRequestProperty("User-Agent", "AutoCallApp")
+                conn.connectTimeout = 8000; conn.readTimeout = 8000
+                val latestVer = conn.inputStream.bufferedReader().readText().trim()
+                val curVer = "V46"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -109,7 +112,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V45.1  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V46  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 

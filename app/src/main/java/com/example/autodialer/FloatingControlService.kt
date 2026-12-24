@@ -88,8 +88,15 @@ class FloatingControlService : Service() {
         val btnSimChip = chipBtn("ซิม: ปกติ").apply { setOnClickListener { sIdx = (sIdx + 1) % 3; AutoCallState.simMode = sims[sIdx]; text = "ซิม: ${sims[sIdx]}"; background = box(if (sIdx > 0) "#1D4ED8" else "#2B303B", 8f, "#475569") } }
         val btnTimeChip = chipBtn("ตัด: 5วิ").apply { setOnClickListener { tIdx = (tIdx + 1) % 4; AutoCallState.hangupDelayMs = timers[tIdx]; text = "ตัด: ${timerLabels[tIdx]}" } }
         val btnCoolChip = chipBtn("พัก: 1.5วิ").apply { setOnClickListener { cIdx = (cIdx + 1) % 4; AutoCallState.cooldownMs = cooldowns[cIdx]; text = "พัก: ${cooldownLabels[cIdx]}" } }
+        val btnInChip = chipBtn("สายเข้า: หยุด").apply {
+            setOnClickListener {
+                AutoCallState.blockIncoming = !AutoCallState.blockIncoming
+                text = if (AutoCallState.blockIncoming) "สายเข้า: ตัดทิ้ง" else "สายเข้า: หยุด"
+                background = box(if (AutoCallState.blockIncoming) "#B91C1C" else "#2B303B", 8f, "#475569")
+            }
+        }
         val btnClearChip = chipBtn("↺ ล้าง", "#3F2323").apply { setOnClickListener { AutoCallState.clearHistory(this@FloatingControlService); val q = if (AutoCallState.dailyLimit > 0) "${AutoCallState.todayCount}/${AutoCallState.dailyLimit}" else "0"; subTxt.text = "โทร $q • ข้าม 0"; miniBubble.text = "📞 $q"; Toast.makeText(this@FloatingControlService, "ล้างประวัติแล้ว", Toast.LENGTH_SHORT).show() } }
-        chipRow.addView(btnSimChip); chipRow.addView(btnTimeChip); chipRow.addView(btnCoolChip); chipRow.addView(btnClearChip)
+        chipRow.addView(btnSimChip); chipRow.addView(btnTimeChip); chipRow.addView(btnCoolChip); chipRow.addView(btnInChip); chipRow.addView(btnClearChip)
 
         val tabRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (8 * d).toInt()) } }
         fun makeTab(label: String): Button = Button(this).apply {
@@ -123,7 +130,7 @@ class FloatingControlService : Service() {
         btnStart.setOnClickListener {
             val authKey = getSharedPreferences("AutoCallAuth", Context.MODE_PRIVATE).getString("saved_key", "") ?: ""
             if (!AutoCallState.isAuthorized && authKey.isEmpty()) { Toast.makeText(this, "กรุณาล็อกอินในแอปหลักก่อน", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-            AutoCallState.isAuthorized = true; AutoCallState.isRunning = true; AutoCallState.isCallingNow = false; AutoCallState.emptyScrollCount = 0
+            AutoCallState.batchCounter = 0; AutoCallState.isAuthorized = true; AutoCallState.isRunning = true; AutoCallState.isCallingNow = false; AutoCallState.emptyScrollCount = 0
             try {
                 if (wakeLock == null) wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoCall::SmoothLock")
                 if (wakeLock?.isHeld == false) wakeLock?.acquire(4 * 60 * 60 * 1000L)
@@ -180,7 +187,7 @@ class FloatingControlService : Service() {
 }
 
 object AutoCallState {
-    var isRunning = false; var isCallingNow = false; var isAuthorized = false; var autoSpeaker = true
+    var isRunning = false; var isCallingNow = false; var isAuthorized = false; var autoSpeaker = true; var blockIncoming = false; var batchCounter = 0
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L
     var emptyScrollCount = 0; var skippedCount = 0; var dailyLimit = -1; var todayCount = 0
     val calledItems = java.util.HashSet<String>()
