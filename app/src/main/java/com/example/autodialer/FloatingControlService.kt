@@ -167,7 +167,7 @@ class FloatingControlService : Service() {
                         }
                     }
                 } catch (_: Exception) {}
-            }.start() AutoCallState.isCallingNow = false
+            }.start(); AutoCallState.isCallingNow = false
             AutoCallState.emptyScrollCount = 0
             try {
                 if (wakeLock == null) wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoCall::SmoothLock")
