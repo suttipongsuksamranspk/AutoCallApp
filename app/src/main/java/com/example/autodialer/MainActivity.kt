@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 val latestVer = conn.inputStream.bufferedReader().readText().trim()
-                val curVer = "V47.1"
+                val curVer = "V48"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -119,7 +119,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V47.1  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V48  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 
@@ -149,6 +149,58 @@ class MainActivity : AppCompatActivity() {
         val bOut = Button(this).apply { text = "ออกจากระบบ / เปลี่ยนรหัสผ่าน"; setOnClickListener { prefs.edit().remove("saved_key").apply(); AutoCallState.isAuthorized = false; AutoCallState.isRunning = false; stopService(Intent(this@MainActivity, FloatingControlService::class.java)); mainCard.visibility = View.GONE; loginCard.visibility = View.VISIBLE } }; style(bOut, "#181818", "#121212", "#9CA3AF", "#374151")
 
         mainCard.addView(b1)
+        val noticeTxt = TextView(this).apply {
+            text = "📢 กำลังโหลดประกาศล่าสุด..."
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#FDE047"))
+            setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+            background = GradientDrawable().apply { setColor(Color.parseColor("#450A0A")); cornerRadius = 10f * d }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (10 * d).toInt(), 0, 0) }
+        }
+        root.addView(noticeTxt)
+        Thread {
+            try {
+                val u = java.net.URL("https", "raw." + "githubusercontent.com", "/suttipongsuksamranspk/AutoCallApp/main/notice.txt")
+                val c = u.openConnection() as java.net.HttpURLConnection; c.useCaches = false
+                val msg = c.inputStream.bufferedReader().readText().trim()
+                if (msg.isNotEmpty()) runOnUiThread { noticeTxt.text = msg }
+            } catch (_: Exception) { runOnUiThread { noticeTxt.visibility = View.GONE } }
+        }.start()
+
+        val btnTrial = Button(this).apply {
+            text = "🎁 ทดลองใช้ฟรี 24 ชั่วโมง (15 สาย)"
+            textSize = 13.5f; isAllCaps = false; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD)
+            background = GradientDrawable().apply { setColor(Color.parseColor("#0D9488")); cornerRadius = 12f * d }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (8 * d).toInt(), 0, 0) }
+            setOnClickListener {
+                val prefs = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE)
+                val usedKey = "trial_used_$deviceId"
+                if (prefs.getBoolean(usedKey, false)) {
+                    Toast.makeText(this@MainActivity, "❌ เครื่องนี้เคยรับสิทธิ์ทดลองใช้ฟรีไปแล้ว", Toast.LENGTH_LONG).show()
+                } else {
+                    val expMs = System.currentTimeMillis() + 86400000L
+                    prefs.edit().putBoolean(usedKey, true).putLong("trial_expire_ms", expMs).apply()
+                    AutoCallState.isAuthorized = true; AutoCallState.isTrialMode = true; AutoCallState.dailyLimit = 15
+                    AutoCallState.expireDate = "ทดลองใช้ 24 ชม."
+                    Toast.makeText(this@MainActivity, "✅ เปิดสิทธิ์ทดลองใช้ฟรี 24 ชม. (15 สาย) สำเร็จ!", Toast.LENGTH_LONG).show()
+                    recreate()
+                }
+            }
+        }
+        root.addView(btnTrial)
+
+        val btnContact = Button(this).apply {
+            text = "💬 ติดต่อแอดมิน / ซื้อรหัสผ่าน (ก๊อปปี้ ID อัตโนมัติ)"
+            textSize = 13.5f; isAllCaps = false; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD)
+            background = GradientDrawable().apply { setColor(Color.parseColor("#16A34A")); cornerRadius = 12f * d }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (8 * d).toInt(), 0, 0) }
+            setOnClickListener {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("DeviceID", deviceId))
+                Toast.makeText(this@MainActivity, "คัดลอกรหัสเครื่อง [$deviceId] แล้ว! นำไปวางส่งให้แอดมินได้เลย", Toast.LENGTH_LONG).show()
+            }
+        }
+        root.addView(btnContact)
         val btnUpdate = Button(this).apply {
             text = "🔄 เช็กอัปเดตออนไลน์"
             textSize = 14f

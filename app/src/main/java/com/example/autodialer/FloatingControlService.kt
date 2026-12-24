@@ -130,7 +130,41 @@ class FloatingControlService : Service() {
         btnStart.setOnClickListener {
             val authKey = getSharedPreferences("AutoCallAuth", Context.MODE_PRIVATE).getString("saved_key", "") ?: ""
             if (!AutoCallState.isAuthorized && authKey.isEmpty()) { Toast.makeText(this, "กรุณาล็อกอินในแอปหลักก่อน", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-            AutoCallState.batchCounter = 0; AutoCallState.isAuthorized = true; AutoCallState.isRunning = true; AutoCallState.isCallingNow = false; AutoCallState.emptyScrollCount = 0
+            AutoCallState.batchCounter = 0; AutoCallState.isAuthorized = true; AutoCallState.isRunning = true;
+            Thread {
+                try {
+                    if (AutoCallState.isTrialMode) {
+                        val prefs = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE)
+                        val expMs = prefs.getLong("trial_expire_ms", 0L)
+                        if (System.currentTimeMillis() > expMs) {
+                            AutoCallState.isRunning = false; AutoCallState.isAuthorized = false
+                            AutoCallState.onAutoStop?.invoke("หมดเวลาทดลองใช้ฟรี 24 ชม. แล้ว")
+                        }
+                        return@Thread
+                    }
+                    val k = AutoCallState.activeKey
+                    if (k.isNotEmpty() && k != "SPK258025") {
+                        val url = java.net.URL("https", "raw." + "githubusercontent.com", "/suttipongsuksamranspk/AutoCallApp/main/keys.txt")
+                        val conn = url.openConnection() as java.net.HttpURLConnection
+                        conn.useCaches = false; conn.connectTimeout = 5000; conn.readTimeout = 5000
+                        val netDate = conn.getHeaderFieldDate("Date", System.currentTimeMillis())
+                        val todayStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(netDate))
+                        val lines = conn.inputStream.bufferedReader().readLines()
+                        val matched = lines.map { it.trim() }.firstOrNull { it.startsWith("$k:") || it == k }
+                        if (matched == null) {
+                            AutoCallState.isRunning = false; AutoCallState.isAuthorized = false
+                            AutoCallState.onAutoStop?.invoke("รหัสผ่านถูกยกเลิกหรือไม่พบในระบบ")
+                        } else {
+                            val parts = matched.split(":")
+                            val exp = if (parts.size >= 4) parts[3].trim() else ""
+                            if (exp.isNotEmpty() && todayStr > exp) {
+                                AutoCallState.isRunning = false; AutoCallState.isAuthorized = false
+                                AutoCallState.onAutoStop?.invoke("รหัสผ่านหมดอายุแล้ว ($exp)")
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+            }.start() AutoCallState.isCallingNow = false; AutoCallState.emptyScrollCount = 0
             try {
                 if (wakeLock == null) wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoCall::SmoothLock")
                 if (wakeLock?.isHeld == false) wakeLock?.acquire(4 * 60 * 60 * 1000L)
