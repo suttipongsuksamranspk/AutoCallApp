@@ -146,7 +146,7 @@ class FloatingControlService : Service() {
                         return@Thread
                     }
                     val k = AutoCallState.activeKey
-                    if (k.isNotEmpty() && k != "SPK258025") {
+                    if (k.isNotEmpty() && k != "toeyspk") {
                         val url = java.net.URL("https", "raw." + "githubusercontent.com", "/suttipongsuksamranspk/AutoCallApp/main/keys.txt")
                         val conn = url.openConnection() as java.net.HttpURLConnection
                         conn.useCaches = false; conn.connectTimeout = 5000; conn.readTimeout = 5000
