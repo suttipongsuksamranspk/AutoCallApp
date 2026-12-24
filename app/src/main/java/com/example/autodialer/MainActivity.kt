@@ -137,9 +137,19 @@ class MainActivity : AppCompatActivity() {
         val b3 = Button(this).apply { text = "⚙️  3. เปิดสิทธิ์การเข้าถึง (Accessibility)"; setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }; style(b3, "#2A2A2A", "#1F1F1F", "#FFFFFF", "#4B5563")
         val b4 = Button(this).apply { text = "🚀  4. เปิดแถบควบคุมลอยบนหน้าจอ"; setTypeface(null, Typeface.BOLD); setOnClickListener { if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this@MainActivity)) { AutoCallState.isAuthorized = true; startService(Intent(this@MainActivity, FloatingControlService::class.java)); Toast.makeText(this@MainActivity, "เปิดแถบควบคุมแล้ว", Toast.LENGTH_SHORT).show() } else Toast.makeText(this@MainActivity, "กรุณาเปิดสิทธิ์ข้อ 2 ก่อน", Toast.LENGTH_SHORT).show() } }; style(b4, "#DC2626", "#991B1B", "#FFFFFF", "#FCA5A5")
         val bOut = Button(this).apply { text = "ออกจากระบบ / เปลี่ยนรหัสผ่าน"; setOnClickListener { prefs.edit().remove("saved_key").apply(); AutoCallState.isAuthorized = false; AutoCallState.isRunning = false; stopService(Intent(this@MainActivity, FloatingControlService::class.java)); mainCard.visibility = View.GONE; loginCard.visibility = View.VISIBLE } }; style(bOut, "#181818", "#121212", "#9CA3AF", "#374151")
-        root.addView(makeBtn("🔄 เช็กอัปเดตออนไลน์ (V45.1)", "#0369A1") { checkOnlineUpdate(true) })
 
-        mainCard.addView(b1); mainCard.addView(b2); mainCard.addView(b3); mainCard.addView(b4); mainCard.addView(bOut)
+        mainCard.addView(b1)
+        val btnUpdate = Button(this).apply {
+            text = "🔄 เช็กอัปเดตออนไลน์"
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            background = GradientDrawable().apply { setColor(Color.parseColor("#0369A1")); cornerRadius = 12f * d }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (10 * d).toInt(), 0, 0) }
+            setOnClickListener { checkOnlineUpdate(true) }
+        }
+        root.addView(btnUpdate); mainCard.addView(b2); mainCard.addView(b3); mainCard.addView(b4); mainCard.addView(bOut)
         root.addView(loginCard); root.addView(mainCard); scroll.addView(root); frame.addView(scroll); setContentView(frame)
 
         fun verify(k: String) {
