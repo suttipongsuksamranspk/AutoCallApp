@@ -51,16 +51,17 @@ class MainActivity : AppCompatActivity() {
     private fun checkOnlineUpdate(manual: Boolean = false) {
         Thread {
             try {
-                val u1 = "https://githubusercontent.com"
-                val u2 = "AutoCallApp/main/version.txt"
-                val conn = java.net.URL(u1 + u2).openConnection() as java.net.HttpURLConnection
+                val host = "raw." + "githubusercontent.com"
+                val path = "/suttipongsuksamranspk/AutoCallApp/main/version.txt"
+                val url = java.net.URL("https", host, path)
+                val conn = url.openConnection() as java.net.HttpURLConnection
                 conn.useCaches = false
                 conn.setRequestProperty("Cache-Control", "no-cache")
                 conn.setRequestProperty("User-Agent", "Mozilla/5.0")
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 val latestVer = conn.inputStream.bufferedReader().readText().trim()
-                val curVer = "V46.1.1"
+                val curVer = "V46.2"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -83,9 +84,9 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "กำลังดาวน์โหลดอัปเดต กรุณารอสักครู่...", Toast.LENGTH_LONG).show()
         Thread {
             try {
-                val d1 = "https://github.com"
-                val d2 = "AutoCallApp/releases/download/latest/app-debug.apk"
-                val conn = java.net.URL(d1 + d2).openConnection() as java.net.HttpURLConnection
+                val dHost = "github" + ".com"
+                val url = java.net.URL("https", dHost, "/suttipongsuksamranspk/AutoCallApp/releases/download/latest/app-debug.apk")
+                val conn = url.openConnection() as java.net.HttpURLConnection
                 conn.instanceFollowRedirects = true
                 conn.setRequestProperty("User-Agent", "Mozilla/5.0")
                 val file = java.io.File(cacheDir, "update.apk")
@@ -118,7 +119,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V46.1  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V46.2  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 
