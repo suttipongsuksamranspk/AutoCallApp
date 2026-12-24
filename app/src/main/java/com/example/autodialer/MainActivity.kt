@@ -141,10 +141,8 @@ class MainActivity : AppCompatActivity() {
         val inputKey = EditText(this).apply { hint = "กรอกรหัสผ่านเข้าใช้งาน"; setHintTextColor(Color.parseColor("#9CA3AF")); setTextColor(Color.WHITE); background = gradBox("#262626", "#1C1C1C", 12f, "#525252"); setPadding((14 * d).toInt(), (13 * d).toInt(), (14 * d).toInt(), (13 * d).toInt()); setText(prefs.getString("saved_key", "")) }
         val statusTxt = TextView(this).apply { text = ""; textSize = 12f; setTextColor(Color.parseColor("#FCA5A5")); setPadding(0, (8 * d).toInt(), 0, (14 * d).toInt()) }
         val btnLogin = Button(this).apply { text = "เข้าสู่ระบบ (Verify Key)"; setTypeface(null, Typeface.BOLD) }; style(btnLogin, "#DC2626", "#991B1B", "#FFFFFF", "#FCA5A5")
-        loginCard.addView(TextView(this).apply { if (AutoCallState.isAuthorized) (parent as? android.view.View)?.visibility = View.GONE
                 text = "🔒 ยืนยันสิทธิ์ (1 รหัส / 1 เครื่อง)"
-                 else "🔒 ยืนยันสิทธิ์ (1 รหัส / 1 เครื่อง)"
-                ; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding(0, 0, 0, (12 * d).toInt()) })
+                if (AutoCallState.isAuthorized) (parent as? android.view.View)?.visibility = View.GONE
         loginCard.addView(idRow); loginCard.addView(inputKey); loginCard.addView(statusTxt); loginCard.addView(btnLogin)
 
         val mainCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = gradBox("#EB181818", "#F50F0F0F", 20f, "#FCA5A5"); setPadding((20 * d).toInt(), (20 * d).toInt(), (20 * d).toInt(), (20 * d).toInt()); layoutParams = LinearLayout.LayoutParams(-1, -2); visibility = View.GONE }
