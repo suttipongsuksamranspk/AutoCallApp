@@ -225,6 +225,9 @@ class FloatingControlService : Service() {
 }
 
 object AutoCallState {
+    var expireDate = ""
+    var activeKey = ""
+    var isTrialMode = false
     var isRunning = false; var isCallingNow = false; var isAuthorized = false; var autoSpeaker = true; var blockIncoming = false; var batchCounter = 0
     var filterMode = "ทั้งหมด"; var simMode = "ปกติ"; var hangupDelayMs = 5000L; var cooldownMs = 1500L
     var emptyScrollCount = 0; var skippedCount = 0; var dailyLimit = -1; var todayCount = 0
