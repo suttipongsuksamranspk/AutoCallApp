@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 val latestVer = conn.inputStream.bufferedReader().readText().trim()
-                val curVer = "V48.8"
+                val curVer = "V49"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V48.8  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V49  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 
@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
 
         val btnTrial = Button(this).apply {
             if (AutoCallState.isAuthorized) visibility = View.GONE
-            text = "🎁 ทดลองใช้ฟรี 24 ชั่วโมง (15 สาย)"
+            text = "🎁 ทดลองใช้ฟรี 24 ชั่วโมง (15 สาย)"; visibility = View.GONE
             textSize = 13.5f; isAllCaps = false; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD)
             background = GradientDrawable().apply { setColor(Color.parseColor("#0D9488")); cornerRadius = 12f * d }
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (8 * d).toInt(), 0, 0) }
