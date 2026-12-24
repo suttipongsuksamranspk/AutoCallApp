@@ -48,8 +48,54 @@ class MainActivity : AppCompatActivity() {
         return raw.takeLast(6).uppercase()
     }
 
+    private fun checkOnlineUpdate(manual: Boolean = false) {
+        Thread {
+            try {
+                val verUrl = "https://githubusercontent.com" + System.currentTimeMillis()
+                val latestVer = java.net.URL(verUrl).readText().trim()
+                val curVer = "V45"
+                runOnUiThread {
+                    if (latestVer.isNotEmpty() && latestVer != curVer) {
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("พบเวอร์ชันใหม่ ($latestVer)")
+                            .setMessage("ต้องการดาวน์โหลดและติดตั้งอัปเดตทับทันทีหรือไม่?")
+                            .setPositiveButton("อัปเดตทันที") { _, _ -> downloadAndInstallApk() }
+                            .setNegativeButton("ภายหลัง", null)
+                            .show()
+                    } else if (manual) {
+                        Toast.makeText(this, "คุณใช้งานเวอร์ชันล่าสุด ($curVer) แล้ว", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (_: Exception) {
+                if (manual) runOnUiThread { Toast.makeText(this, "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์อัปเดตได้", Toast.LENGTH_SHORT).show() }
+            }
+        }.start()
+    }
+
+    private fun downloadAndInstallApk() {
+        Toast.makeText(this, "กำลังดาวน์โหลดอัปเดต กรุณารอสักครู่...", Toast.LENGTH_LONG).show()
+        Thread {
+            try {
+                val apkUrl = "https://github.com"
+                val file = java.io.File(cacheDir, "update.apk")
+                java.net.URL(apkUrl).openStream().use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+                val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runOnUiThread { startActivity(intent) }
+            } catch (_: Exception) {
+                runOnUiThread { Toast.makeText(this, "ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่", Toast.LENGTH_SHORT).show() }
+            }
+        }.start()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        checkOnlineUpdate(false)
         supportActionBar?.hide()
         val d = resources.displayMetrics.density
         val prefs = getSharedPreferences("AutoCallAuth", Context.MODE_PRIVATE)
