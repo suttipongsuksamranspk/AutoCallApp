@@ -196,7 +196,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (8 * d).toInt(), 0, 0) }
             setOnClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val idTxt = deviceIdTxt.text.toString().substringAfter(": ").trim()
+                val idTxt = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getString("hw_id", "DEVICE") ?: "DEVICE"
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("DeviceID", idTxt))
                 Toast.makeText(this@MainActivity, "คัดลอกรหัสเครื่อง [$idTxt] แล้ว! นำไปวางส่งให้แอดมินได้เลย", Toast.LENGTH_LONG).show()
             }
