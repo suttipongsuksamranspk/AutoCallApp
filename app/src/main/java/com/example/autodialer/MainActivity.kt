@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 val latestVer = conn.inputStream.bufferedReader().readText().trim()
-                val curVer = "V46.2"
+                val curVer = "V46.3"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -119,7 +119,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V46.2  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V46.3  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 
