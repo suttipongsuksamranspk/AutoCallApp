@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 val latestVer = conn.inputStream.bufferedReader().readText().trim()
-                val curVer = "V48.5"
+                val curVer = "V48.6"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V48.5  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V48.6  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 
@@ -141,7 +141,8 @@ class MainActivity : AppCompatActivity() {
         val inputKey = EditText(this).apply { hint = "กรอกรหัสผ่านเข้าใช้งาน"; setHintTextColor(Color.parseColor("#9CA3AF")); setTextColor(Color.WHITE); background = gradBox("#262626", "#1C1C1C", 12f, "#525252"); setPadding((14 * d).toInt(), (13 * d).toInt(), (14 * d).toInt(), (13 * d).toInt()); setText(prefs.getString("saved_key", "")) }
         val statusTxt = TextView(this).apply { text = ""; textSize = 12f; setTextColor(Color.parseColor("#FCA5A5")); setPadding(0, (8 * d).toInt(), 0, (14 * d).toInt()) }
         val btnLogin = Button(this).apply { text = "เข้าสู่ระบบ (Verify Key)"; setTypeface(null, Typeface.BOLD) }; style(btnLogin, "#DC2626", "#991B1B", "#FFFFFF", "#FCA5A5")
-        loginCard.addView(TextView(this).apply { text = if (AutoCallState.isAuthorized) "✅ ปลดล็อกสิทธิ์พร้อมใช้งานแล้ว" else "🔒 ยืนยันสิทธิ์ (1 รหัส / 1 เครื่อง)"; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding(0, 0, 0, (12 * d).toInt()) })
+        loginCard.addView(TextView(this).apply { if (AutoCallState.isAuthorized) (parent as? android.view.View)?.visibility = View.GONE
+                text = "🔒 ยืนยันสิทธิ์ (1 รหัส / 1 เครื่อง)" else "🔒 ยืนยันสิทธิ์ (1 รหัส / 1 เครื่อง)"; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding(0, 0, 0, (12 * d).toInt()) })
         loginCard.addView(idRow); loginCard.addView(inputKey); loginCard.addView(statusTxt); loginCard.addView(btnLogin)
 
         val mainCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = gradBox("#EB181818", "#F50F0F0F", 20f, "#FCA5A5"); setPadding((20 * d).toInt(), (20 * d).toInt(), (20 * d).toInt(), (20 * d).toInt()); layoutParams = LinearLayout.LayoutParams(-1, -2); visibility = View.GONE }
