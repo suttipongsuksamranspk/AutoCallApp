@@ -162,14 +162,14 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
             if (!n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 val path = Path(); path.moveTo(tapX, tapY)
-                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 75)).build(), null, null)
+                if (universalClickNodeOrPoint(rootInActiveWindow, x, y)) return; dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 75)).build(), null, null)
             }
 
             handler.postDelayed({
                 if (!AutoCallState.isRunning) return@postDelayed
                 if (!isDialerOrSimActive()) {
                     val path = Path(); path.moveTo(dm.widthPixels * 0.908f, tapY)
-                    dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 80)).build(), null, null)
+                    if (universalClickNodeOrPoint(rootInActiveWindow, x, y)) return; dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 80)).build(), null, null)
                     handler.postDelayed({
                         if (!AutoCallState.isRunning) return@postDelayed
                         AutoCallState.addHistory(this, key)
@@ -194,7 +194,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         rootInActiveWindow?.let { clickHangup(it); try { it.recycle() } catch (_: Exception) {} }
         val dm = resources.displayMetrics
         val p = Path(); p.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.835f)
-        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 90)).build(), null, null)
+        if (universalClickNodeOrPoint(rootInActiveWindow, x, y)) return; dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 90)).build(), null, null)
         handler.postDelayed({ returnToWorkApp(); AutoCallState.batchCounter++
             val extraRest = if (AutoCallState.batchCounter % 20 == 0) 12000L else 0L
             if (extraRest > 0L) AutoCallState.onAutoStop?.invoke("พักเบรกกันซิมบล็อก 12 วิ (ครบ 20 สาย)...")
@@ -216,7 +216,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val btn = simButtons[targetIndex]
             if (!btn.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 val r = Rect(); btn.getBoundsInScreen(r); val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
-                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 65)).build(), null, null)
+                if (universalClickNodeOrPoint(rootInActiveWindow, x, y)) return; dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 65)).build(), null, null)
             }
             return true
         }
@@ -248,7 +248,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun scroll() {
         val dm = resources.displayMetrics; val p = Path()
         p.moveTo(dm.widthPixels / 2f, dm.heightPixels * 0.68f); p.lineTo(dm.widthPixels / 2f, dm.heightPixels * 0.47f)
-        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 360)).build(), null, null)
+        if (universalClickNodeOrPoint(rootInActiveWindow, x, y)) return; dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 360)).build(), null, null)
     }
 
     @Suppress("DEPRECATION")
@@ -268,4 +268,29 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() { AutoCallState.isRunning = false }
+
+    private fun universalClickNodeOrPoint(root: android.view.accessibility.AccessibilityNodeInfo?, x: Float, y: Float): Boolean {
+        if (root != null) {
+            val queue = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+            queue.add(root)
+            var bestNode: android.view.accessibility.AccessibilityNodeInfo? = null
+            val rect = android.graphics.Rect()
+            while (queue.isNotEmpty()) {
+                val n = queue.removeFirst()
+                n.getBoundsInScreen(rect)
+                if (rect.contains(x.toInt(), y.toInt())) {
+                    if (n.isClickable) bestNode = n
+                    else if (n.parent?.isClickable == true) bestNode = n.parent
+                }
+                for (i in 0 until n.childCount) {
+                    n.getChild(i)?.let { queue.add(it) }
+                }
+            }
+            if (bestNode != null && bestNode.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) {
+                return true
+            }
+        }
+        return false
+    }
+
 }
