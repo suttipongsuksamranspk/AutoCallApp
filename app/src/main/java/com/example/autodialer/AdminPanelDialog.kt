@@ -104,7 +104,7 @@ object AdminPanelDialog {
             if (tk.isEmpty() || kName.isEmpty()) {
                 Toast.makeText(ctx, "กรุณากรอก Token และรหัสผ่านลูกค้า", Toast.LENGTH_SHORT).show(); return@actionBtn
             }
-            val newLine = "$kName:${edtDev.text.toString().trim().uppercase()}:${edtLim.text.toString().trim()}:${edtExp.text.toString().trim()}"
+            val newLine = listOf(kName, edtDev.text.toString().trim().uppercase(), edtLim.text.toString().trim(), edtExp.text.toString().trim()).dropLastWhile { it.isEmpty() }.joinToString(":")
             modifyKeysFile(ctx, tk, kName, newLine) { loadCurrentData() }
         })
 
