@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 val latestVer = conn.inputStream.bufferedReader().readText().trim()
-                val curVer = "V52.2.1"
+                val curVer = "V52.3"
                 runOnUiThread {
                     if (latestVer.isNotEmpty() && latestVer != curVer) {
                         android.app.AlertDialog.Builder(this)
@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         val mascot = BunnyMascotView(this).apply { layoutParams = LinearLayout.LayoutParams((200 * d).toInt(), (155 * d).toInt()).apply { setMargins(0, 0, 0, (4 * d).toInt()) } }
         root.addView(mascot)
 
-        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V52.2.1  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
+        val badge = TextView(this).apply { text = "  J&T RED EDITION • PRO RIDER V52.3  "; textSize = 10f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = gradBox("#991B1B", "#450A0A", 20f, "#FCA5A5"); setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt()) }
         root.addView(badge)
         root.addView(TextView(this).apply { text = "⚡ AUTO CALL ค่ายแดง"; textSize = 23f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (8 * d).toInt(), 0, (16 * d).toInt()) })
 
@@ -153,7 +153,7 @@ class MainActivity : AppCompatActivity() {
         val b4 = Button(this).apply { text = "🚀  4. เปิดแถบควบคุมลอยบนหน้าจอ"; setTypeface(null, Typeface.BOLD); setOnClickListener { if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this@MainActivity)) { AutoCallState.isAuthorized = true; startService(Intent(this@MainActivity, FloatingControlService::class.java)); Toast.makeText(this@MainActivity, "เปิดแถบควบคุมแล้ว", Toast.LENGTH_SHORT).show() } else Toast.makeText(this@MainActivity, "กรุณาเปิดสิทธิ์ข้อ 2 ก่อน", Toast.LENGTH_SHORT).show() } }; style(b4, "#DC2626", "#991B1B", "#FFFFFF", "#FCA5A5")
         val btnAdminFinal = Button(this).apply { text = "👑 โหมดผู้ดูแลระบบ (Admin Panel)"; textSize = 14f; isAllCaps = false; setTextColor(Color.BLACK); setTypeface(null, Typeface.BOLD); background = GradientDrawable().apply { setColor(Color.parseColor("#FACC15")); cornerRadius = 12f * d }; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, (10 * d).toInt(), 0, 0) }; val curK = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getString("saved_key", "") ?: ""; visibility = View.VISIBLE; visibility = View.VISIBLE; visibility = if (android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID).hashCode().toString(36).uppercase().takeLast(6).padStart(6, 'X') == "4X2483" || AutoCallState.activeKey.equals("toeyspk", true)) View.VISIBLE else View.GONE; setOnClickListener { AdminPanelDialog.show(this@MainActivity) } }
             root.addView(btnAdminFinal)
-            val bOut = Button(this).apply { text = "ออกจากระบบ / เปลี่ยนรหัสผ่าน"; setOnClickListener { prefs.edit().remove("saved_key").apply(); AutoCallState.isAuthorized = false; AutoCallState.isRunning = false; stopService(Intent(this@MainActivity, FloatingControlService::class.java)); mainCard.visibility = View.GONE; loginCard.visibility = View.VISIBLE } }; style(bOut, "#181818", "#121212", "#9CA3AF", "#374151")
+            val bOut = Button(this).apply { text = "ออกจากระบบ / เปลี่ยนรหัสผ่าน"; post { val vg = parent as? android.view.ViewGroup; if (vg != null && vg.findViewWithTag<android.view.View>("adm523") == null) { val b = Button(context).apply { tag = "adm523"; text = "👑 โหมดผู้ดูแลระบบ (Admin Panel)"; textSize = 14f; isAllCaps = false; setTextColor(Color.BLACK); setTypeface(null, Typeface.BOLD); background = GradientDrawable().apply { setColor(Color.parseColor("#FACC15")); cornerRadius = 12f * context.resources.displayMetrics.density }; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, (10 * context.resources.displayMetrics.density).toInt()) }; setOnClickListener { AdminPanelDialog.show(context) } }; vg.addView(b, vg.indexOfChild(this)) } }; setOnClickListener { prefs.edit().remove("saved_key").apply(); AutoCallState.isAuthorized = false; AutoCallState.isRunning = false; stopService(Intent(this@MainActivity, FloatingControlService::class.java)); mainCard.visibility = View.GONE; loginCard.visibility = View.VISIBLE } }; style(bOut, "#181818", "#121212", "#9CA3AF", "#374151")
 
         mainCard.addView(b1)
         val noticeTxt = TextView(this).apply {
