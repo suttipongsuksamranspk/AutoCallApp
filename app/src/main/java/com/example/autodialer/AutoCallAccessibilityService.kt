@@ -161,14 +161,14 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val tapY = r.exactCenterY()
 
             if (!n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                val path = Path(); path.moveTo(tapX, tapY)
+                smartClickAt(tapX, tapY); val path = Path(); path.moveTo(tapX, tapY)
                 dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 75)).build(), null, null)
             }
 
             handler.postDelayed({
                 if (!AutoCallState.isRunning) return@postDelayed
                 if (!isDialerOrSimActive()) {
-                    val path = Path(); path.moveTo(dm.widthPixels * 0.908f, tapY)
+                    smartClickAt(dm.widthPixels * 0.908f, tapY); val path = Path(); path.moveTo(dm.widthPixels * 0.908f, tapY)
                     dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 80)).build(), null, null)
                     handler.postDelayed({
                         if (!AutoCallState.isRunning) return@postDelayed
@@ -268,4 +268,24 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() { AutoCallState.isRunning = false }
+
+    private fun smartClickAt(x: Float, y: Float): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val q = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+        q.add(root)
+        var target: android.view.accessibility.AccessibilityNodeInfo? = null
+        val r = android.graphics.Rect()
+        while (q.isNotEmpty()) {
+            val n = q.removeFirst()
+            n.getBoundsInScreen(r)
+            if (r.contains(x.toInt(), y.toInt())) {
+                if (n.isClickable) target = n
+                else if (n.parent?.isClickable == true) target = n.parent
+                else if (n.parent?.parent?.isClickable == true) target = n.parent.parent
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+        }
+        return target?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+
 }
