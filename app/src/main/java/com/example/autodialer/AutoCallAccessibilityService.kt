@@ -238,7 +238,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         return false
     }
 
-    }
+    
     private fun returnToWorkApp() {
         val cur = rootInActiveWindow?.packageName?.toString() ?: ""
         if (cur != lastWorkAppPackage && !lastWorkAppPackage.isNullOrEmpty()) {
@@ -293,6 +293,8 @@ class AutoCallAccessibilityService : AccessibilityService() {
         }
         return target?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
     }
+
+}
 
 }
 
