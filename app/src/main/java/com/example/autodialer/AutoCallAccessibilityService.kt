@@ -182,17 +182,12 @@ class AutoCallAccessibilityService : AccessibilityService() {
                     AutoCallState.addHistory(this, key); AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
                     val task = Runnable { hangupAndVerify() }; hangupRunnable = task; handler.postDelayed(task, AutoCallState.hangupDelayMs + 1400L)
                 }
-    }
-    }
-    }
-    }
             }, 1300L)
             return true
         }
         return false
     }
 
-    }
     @SuppressLint("MissingPermission", "DEPRECATION")
     private fun hangupAndVerify() {
         try { val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall() } catch (_: Exception) {}
@@ -238,7 +233,6 @@ class AutoCallAccessibilityService : AccessibilityService() {
         return false
     }
 
-    
     private fun returnToWorkApp() {
         val cur = rootInActiveWindow?.packageName?.toString() ?: ""
         if (cur != lastWorkAppPackage && !lastWorkAppPackage.isNullOrEmpty()) {
@@ -296,7 +290,36 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
 }
 
+fun AutoCallAccessibilityService.adaptiveClickCall(x: Float, y: Float) {
+    val mode = getSharedPreferences("AutoCallPrefs", android.content.Context.MODE_PRIVATE).getInt("click_mode", 0)
+    val dm = resources.displayMetrics
+    var clickedNode = false
+    if (mode == 0 || mode == 1) {
+        val root = rootInActiveWindow
+        if (root != null) {
+            val q = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+            q.add(root)
+            val r = android.graphics.Rect()
+            var best: android.view.accessibility.AccessibilityNodeInfo? = null
+            while (q.isNotEmpty()) {
+                val n = q.removeFirst()
+                n.getBoundsInScreen(r)
+                if (kotlin.math.abs(r.centerY() - y.toInt()) <= (45 * dm.density).toInt() && r.centerX() >= (dm.widthPixels * 0.75f).toInt()) {
+                    if (n.isClickable) best = n
+                    else if (n.parent?.isClickable == true) best = n.parent
+                    else if (n.parent?.parent?.isClickable == true) best = n.parent.parent
+                }
+                for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+            }
+            if (best != null) clickedNode = best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        }
+    }
+    if (mode == 2 || (mode == 0 && !clickedNode)) {
+        val p = android.graphics.Path(); p.moveTo(x, y)
+        dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
+    }
 }
+
 
 fun AutoCallAccessibilityService.adaptiveClickCall(x: Float, y: Float) {
     val mode = getSharedPreferences("AutoCallPrefs", android.content.Context.MODE_PRIVATE).getInt("click_mode", 0)
@@ -318,10 +341,12 @@ fun AutoCallAccessibilityService.adaptiveClickCall(x: Float, y: Float) {
                     else if (n.parent?.parent?.isClickable == true) best = n.parent.parent
                 }
                 for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
-            
+            }
             if (best != null) clickedNode = best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-        
-    
+        }
+    }
     if (mode == 2 || (mode == 0 && !clickedNode)) {
         val p = android.graphics.Path(); p.moveTo(x, y)
         dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
+    }
+}
