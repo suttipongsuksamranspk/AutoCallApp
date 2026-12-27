@@ -188,6 +188,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         return false
     }
 
+    }
     @SuppressLint("MissingPermission", "DEPRECATION")
     private fun hangupAndVerify() {
         try { val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall() } catch (_: Exception) {}
@@ -319,4 +320,4 @@ fun AutoCallAccessibilityService.adaptiveClickCall(x: Float, y: Float) {
         val p = android.graphics.Path(); p.moveTo(x, y)
         dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
     }
-}
+
