@@ -160,16 +160,18 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val tapX = if (r.width() <= 135) r.exactCenterX() else dm.widthPixels * 0.908f
             val tapY = r.exactCenterY()
 
-            if (!n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                adaptiveClickCall(tapX, tapY); if (false) { val path = Path(); path.moveTo(tapX, tapY)
-                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 75)).build(), null, null)
+            val mode = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getInt("click_mode", 0)
+            if (mode == 2) {
+                val path = Path(); path.moveTo(tapX, tapY)
+                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 85)).build(), null, null)
+            } else if (!n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                adaptiveClickCall(tapX, tapY)
             }
 
             handler.postDelayed({
                 if (!AutoCallState.isRunning) return@postDelayed
                 if (!isDialerOrSimActive()) {
-                    smartClickAt(dm.widthPixels * 0.908f, tapY); val path = Path(); path.moveTo(dm.widthPixels * 0.908f, tapY)
-                    dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 80)).build(), null, null)
+                    adaptiveClickCall(dm.widthPixels * 0.908f, tapY)
                     handler.postDelayed({
                         if (!AutoCallState.isRunning) return@postDelayed
                         AutoCallState.addHistory(this, key)
@@ -190,15 +192,23 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
     @SuppressLint("MissingPermission", "DEPRECATION")
     private fun hangupAndVerify() {
-        try { val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall() } catch (_: Exception) {}
-        rootInActiveWindow?.let { clickHangup(it); try { it.recycle() } catch (_: Exception) {} }
         val dm = resources.displayMetrics
-        val p = Path(); p.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.835f)
-        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 90)).build(), null, null)
-        handler.postDelayed({ returnToWorkApp(); AutoCallState.batchCounter++
+        val tapHangup = {
+            try { val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tm.endCall() } catch (_: Exception) {}
+            rootInActiveWindow?.let { clickHangup(it); try { it.recycle() } catch (_: Exception) {} }
+            val p1 = Path(); p1.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.835f)
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p1, 0, 90)).build(), null, null)
+            val p2 = Path(); p2.moveTo(dm.widthPixels * 0.50f, dm.heightPixels * 0.865f)
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p2, 120, 90)).build(), null, null)
+        }
+        tapHangup()
+        handler.postDelayed({ tapHangup() }, 420L)
+        handler.postDelayed({
+            returnToWorkApp(); AutoCallState.batchCounter++
             val extraRest = if (AutoCallState.batchCounter % 20 == 0) 12000L else 0L
             if (extraRest > 0L) AutoCallState.onAutoStop?.invoke("พักเบรกกันซิมบล็อก 12 วิ (ครบ 20 สาย)...")
-            handler.postDelayed({ AutoCallState.isCallingNow = false; callStartTimeMs = 0L }, AutoCallState.cooldownMs + extraRest) }, 550L)
+            handler.postDelayed({ AutoCallState.isCallingNow = false; callStartTimeMs = 0L }, AutoCallState.cooldownMs + extraRest)
+        }, 900L)
     }
 
     private fun handleUniversalSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
@@ -269,84 +279,33 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() { AutoCallState.isRunning = false }
 
-    private fun smartClickAt(x: Float, y: Float): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val q = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
-        q.add(root)
-        var target: android.view.accessibility.AccessibilityNodeInfo? = null
-        val r = android.graphics.Rect()
-        while (q.isNotEmpty()) {
-            val n = q.removeFirst()
-            n.getBoundsInScreen(r)
-            if (r.contains(x.toInt(), y.toInt())) {
-                if (n.isClickable) target = n
-                else if (n.parent?.isClickable == true) target = n.parent
-                else if (n.parent?.parent?.isClickable == true) target = n.parent.parent
-            }
-            for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
-        }
-        return target?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
-    }
-
-}
-
-fun AutoCallAccessibilityService.adaptiveClickCall(x: Float, y: Float) {
-    val mode = getSharedPreferences("AutoCallPrefs", android.content.Context.MODE_PRIVATE).getInt("click_mode", 0)
-    val dm = resources.displayMetrics
-    var clickedNode = false
-    if (mode == 0 || mode == 1) {
-        val root = rootInActiveWindow
-        if (root != null) {
-            val q = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
-            q.add(root)
-            val r = android.graphics.Rect()
-            var best: android.view.accessibility.AccessibilityNodeInfo? = null
-            while (q.isNotEmpty()) {
-                val n = q.removeFirst()
-                n.getBoundsInScreen(r)
-                if (kotlin.math.abs(r.centerY() - y.toInt()) <= (45 * dm.density).toInt() && r.centerX() >= (dm.widthPixels * 0.75f).toInt()) {
-                    if (n.isClickable) best = n
-                    else if (n.parent?.isClickable == true) best = n.parent
-                    else if (n.parent?.parent?.isClickable == true) best = n.parent.parent
+    private fun adaptiveClickCall(x: Float, y: Float) {
+        val mode = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getInt("click_mode", 0)
+        val dm = resources.displayMetrics
+        var clickedNode = false
+        if (mode == 0 || mode == 1) {
+            val root = rootInActiveWindow
+            if (root != null) {
+                val q = java.util.ArrayDeque<AccessibilityNodeInfo>()
+                q.add(root)
+                val r = Rect()
+                var best: AccessibilityNodeInfo? = null
+                while (q.isNotEmpty()) {
+                    val n = q.removeFirst()
+                    n.getBoundsInScreen(r)
+                    if (Math.abs(r.centerY() - y.toInt()) <= (45 * dm.density).toInt() && r.centerX() >= (dm.widthPixels * 0.75f).toInt()) {
+                        if (n.isClickable) best = n
+                        else if (n.parent?.isClickable == true) best = n.parent
+                        else if (n.parent?.parent?.isClickable == true) best = n.parent.parent
+                    }
+                    for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
                 }
-                for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+                if (best != null) clickedNode = best.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
-            if (best != null) clickedNode = best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
         }
-    }
-    if (mode == 2 || (mode == 0 && !clickedNode)) {
-        val p = android.graphics.Path(); p.moveTo(x, y)
-        dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
-    }
-}
-
-
-fun AutoCallAccessibilityService.adaptiveClickCall(x: Float, y: Float) {
-    val mode = getSharedPreferences("AutoCallPrefs", android.content.Context.MODE_PRIVATE).getInt("click_mode", 0)
-    val dm = resources.displayMetrics
-    var clickedNode = false
-    if (mode == 0 || mode == 1) {
-        val root = rootInActiveWindow
-        if (root != null) {
-            val q = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
-            q.add(root)
-            val r = android.graphics.Rect()
-            var best: android.view.accessibility.AccessibilityNodeInfo? = null
-            while (q.isNotEmpty()) {
-                val n = q.removeFirst()
-                n.getBoundsInScreen(r)
-                if (kotlin.math.abs(r.centerY() - y.toInt()) <= (45 * dm.density).toInt() && r.centerX() >= (dm.widthPixels * 0.75f).toInt()) {
-                    if (n.isClickable) best = n
-                    else if (n.parent?.isClickable == true) best = n.parent
-                    else if (n.parent?.parent?.isClickable == true) best = n.parent.parent
-                }
-                for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
-            }
-            if (best != null) clickedNode = best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        if (mode == 2 || (mode == 0 && !clickedNode)) {
+            val p = Path(); p.moveTo(x, y)
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
         }
-    }
-    if (mode == 2 || (mode == 0 && !clickedNode)) {
-        val p = android.graphics.Path(); p.moveTo(x, y)
-        dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
     }
 }
