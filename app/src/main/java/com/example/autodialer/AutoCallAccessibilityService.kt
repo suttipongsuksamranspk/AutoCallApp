@@ -269,36 +269,6 @@ class AutoCallAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() { AutoCallState.isRunning = false }
 
-    private fun adaptiveClickCall(x: Float, y: Float) {
-        val mode = getSharedPreferences("AutoCallPrefs", android.content.Context.MODE_PRIVATE).getInt("click_mode", 0)
-        val dm = resources.displayMetrics
-        var clickedNode = false
-        if (mode == 0 || mode == 1) {
-            val root = rootInActiveWindow
-            if (root != null) {
-                val q = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
-                q.add(root)
-                val r = android.graphics.Rect()
-                var best: android.view.accessibility.AccessibilityNodeInfo? = null
-                while (q.isNotEmpty()) {
-                    val n = q.removeFirst()
-                    n.getBoundsInScreen(r)
-                    if (kotlin.math.abs(r.centerY() - y.toInt()) <= (45 * dm.density).toInt() && r.centerX() >= (dm.widthPixels * 0.75f).toInt()) {
-                        if (n.isClickable) best = n
-                        else if (n.parent?.isClickable == true) best = n.parent
-                        else if (n.parent?.parent?.isClickable == true) best = n.parent.parent
-                    }
-                    for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
-                }
-                if (best != null) clickedNode = best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-            }
-        }
-        if (mode == 2 || (mode == 0 && !clickedNode)) {
-            val p = android.graphics.Path(); p.moveTo(x, y)
-            dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
-        }
-    }
-
     private fun smartClickAt(x: Float, y: Float): Boolean {
         val root = rootInActiveWindow ?: return false
         val q = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
@@ -318,4 +288,71 @@ class AutoCallAccessibilityService : AccessibilityService() {
         return target?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
     }
 
+
+    private fun adaptiveClickCall(x: Float, y: Float) {
+        val mode = getSharedPreferences("AutoCallPrefs", android.content.Context.MODE_PRIVATE).getInt("click_mode", 0)
+        val dm = resources.displayMetrics
+        var clickedNode = false
+
+        if (mode == 0 || mode == 1) {
+            val root = rootInActiveWindow
+            if (root != null) {
+                val q = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+                q.add(root)
+                val r = android.graphics.Rect()
+                var best: android.view.accessibility.AccessibilityNodeInfo? = null
+                while (q.isNotEmpty()) {
+                    val n = q.removeFirst()
+                    n.getBoundsInScreen(r)
+                    // หาปุ่มที่อยู่ในระดับความสูงเดียวกัน (y +- 45px) และอยู่ฝั่งขวาของจอ (> 75% ของความกว้างจอ)
+                    if (kotlin.math.abs(r.centerY() - y.toInt()) <= (45 * dm.density).toInt() && r.centerX() >= (dm.widthPixels * 0.75f).toInt()) {
+                        if (n.isClickable) best = n
+                        else if (n.parent?.isClickable == true) best = n.parent
+                        else if (n.parent?.parent?.isClickable == true) best = n.parent.parent
+                    }
+                    for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+                }
+                if (best != null) {
+                    clickedNode = best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                }
+            }
+        }
+
+        if (mode == 2 || (mode == 0 && !clickedNode)) {
+            val p = android.graphics.Path(); p.moveTo(x, y)
+            dispatchGesture(android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
+        }
+    }
+
+}
+
+fun AutoCallAccessibilityService.adaptiveClickCall(x: Float, y: Float) {
+    val mode = getSharedPreferences("AutoCallPrefs", android.content.Context.MODE_PRIVATE).getInt("click_mode", 0)
+    val dm = resources.displayMetrics
+    var clickedNode = false
+    if (mode == 0 || mode == 1) {
+        val root = rootInActiveWindow
+        if (root != null) {
+            val q = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+            q.add(root)
+            val r = android.graphics.Rect()
+            var best: android.view.accessibility.AccessibilityNodeInfo? = null
+            while (q.isNotEmpty()) {
+                val n = q.removeFirst()
+                n.getBoundsInScreen(r)
+                if (kotlin.math.abs(r.centerY() - y.toInt()) <= (45 * dm.density).toInt() && r.centerX() >= (dm.widthPixels * 0.75f).toInt()) {
+                    if (n.isClickable) best = n
+                    else if (n.parent?.isClickable == true) best = n.parent
+                    else if (n.parent?.parent?.isClickable == true) best = n.parent.parent
+                }
+                for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+            }
+            if (best != null) clickedNode = best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        }
+    }
+    if (mode == 2 || (mode == 0 && !clickedNode)) {
+        val p = android.graphics.Path(); p.moveTo(x, y)
+        dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
+    }
 }
