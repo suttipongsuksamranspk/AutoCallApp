@@ -182,6 +182,10 @@ class AutoCallAccessibilityService : AccessibilityService() {
                     AutoCallState.addHistory(this, key); AutoCallState.onUpdate?.invoke(AutoCallState.calledItems.size)
                     val task = Runnable { hangupAndVerify() }; hangupRunnable = task; handler.postDelayed(task, AutoCallState.hangupDelayMs + 1400L)
                 }
+    }
+    }
+    }
+    }
             }, 1300L)
             return true
         }
@@ -312,12 +316,12 @@ fun AutoCallAccessibilityService.adaptiveClickCall(x: Float, y: Float) {
                     else if (n.parent?.parent?.isClickable == true) best = n.parent.parent
                 }
                 for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
-            }
+            
             if (best != null) clickedNode = best.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-        }
-    }
+        
+    
     if (mode == 2 || (mode == 0 && !clickedNode)) {
         val p = android.graphics.Path(); p.moveTo(x, y)
         dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
-    }
+    
 
