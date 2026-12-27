@@ -325,5 +325,3 @@ fun AutoCallAccessibilityService.adaptiveClickCall(x: Float, y: Float) {
     if (mode == 2 || (mode == 0 && !clickedNode)) {
         val p = android.graphics.Path(); p.moveTo(x, y)
         dispatchGesture(android.accessibilityservice.GestureDescription.Builder().addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
-    
-
