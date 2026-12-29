@@ -165,9 +165,16 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val mode = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getInt("click_mode", 0)
             if (mode == 2) {
                 val path = Path(); path.moveTo(tapX, tapY)
-                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 135)).build(), null, null)
-            } else if (!performClickUpwards(exactBtn) && !performClickUpwards(n)) {
-                adaptiveClickCall(tapX, tapY)
+                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 140)).build(), null, null)
+            } else {
+                val ok = performClickUpwards(exactBtn) || performClickUpwards(n)
+                if (!ok) adaptiveClickCall(tapX, tapY)
+                handler.postDelayed({
+                    if (AutoCallState.isRunning && AutoCallState.isCallingNow && !isDialerOrSimActive()) {
+                        val pRetry = Path(); pRetry.moveTo(tapX, tapY)
+                        dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(pRetry, 0, 145)).build(), null, null)
+                    }
+                }, 480L)
             }
 
             handler.postDelayed({
@@ -337,22 +344,27 @@ class AutoCallAccessibilityService : AccessibilityService() {
         val q = java.util.ArrayDeque<AccessibilityNodeInfo>()
         q.add(rowNode)
         var bestBtn: AccessibilityNodeInfo? = null
-        var maxRight = 0
+        var bestScore = -1
         val r = Rect()
         while (q.isNotEmpty()) {
             val n = q.removeFirst()
             n.getBoundsInScreen(r)
+            if (r.width() < 20 || r.height() < 20 || r.width() > 280 || r.height() > 280) {
+                for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+                continue
+            }
             val idName = n.viewIdResourceName ?: ""
             val desc = n.contentDescription?.toString() ?: ""
-            if (idName.contains("call", true) || idName.contains("phone", true) || idName.contains("tel", true) ||
-                desc.contains("โทร", true) || desc.contains("call", true) || desc.contains("phone", true)) {
-                return n
-            }
-            if ((n.isClickable || n.className?.contains("Image") == true) && r.width() in 24..260 && r.height() in 24..260 && r.centerX() > (dm.widthPixels * 0.65f).toInt()) {
-                if (r.right >= maxRight) {
-                    maxRight = r.right
-                    bestBtn = n
-                }
+            val cls = n.className?.toString() ?: ""
+            var score = 0
+            if (idName.contains("call", true) || idName.contains("phone", true) || idName.contains("tel", true)) score += 100
+            if (desc.contains("โทร", true) || desc.contains("call", true) || desc.contains("phone", true)) score += 100
+            if (r.centerX() >= (dm.widthPixels * 0.72f).toInt()) score += 40
+            if (cls.contains("Image", true) || cls.contains("Button", true)) score += 20
+            if (n.isClickable) score += 15
+            if (score > bestScore && r.centerX() >= (dm.widthPixels * 0.68f).toInt()) {
+                bestScore = score
+                bestBtn = n
             }
             for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
         }
