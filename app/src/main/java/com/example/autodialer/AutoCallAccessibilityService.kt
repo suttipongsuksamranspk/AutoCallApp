@@ -123,14 +123,14 @@ class AutoCallAccessibilityService : AccessibilityService() {
     private fun scanTopToBottom(root: AccessibilityNodeInfo): Boolean {
         val dm = resources.displayMetrics
         val minTop = (dm.heightPixels * 0.16f).toInt(); val maxBottom = (dm.heightPixels * 0.91f).toInt()
-        val minLeft = (dm.widthPixels * 0.82f).toInt(); val minRight = (dm.widthPixels * 0.89f).toInt()
+        val minLeft = (dm.widthPixels * 0.76f).toInt(); val minRight = (dm.widthPixels * 0.85f).toInt()
         val allNodes = ArrayList<AccessibilityNodeInfo>(); collect(root, allNodes)
 
         val candidates = ArrayList<Pair<AccessibilityNodeInfo, Rect>>()
         for (n in allNodes) {
             val r = Rect(); n.getBoundsInScreen(r)
             if (r.top < minTop || r.bottom > maxBottom) continue
-            if (r.left >= minLeft && r.right >= minRight && r.width() in 36..160 && r.height() in 36..160) {
+            if (r.left >= minLeft && r.right >= minRight && r.width() in 28..240 && r.height() in 28..240) {
                 if (n.isClickable || (n.parent?.isClickable == true) || n.className?.contains("Image") == true) candidates.add(Pair(n, r))
             }
         }
@@ -157,14 +157,16 @@ class AutoCallAccessibilityService : AccessibilityService() {
             }
 
             AutoCallState.isCallingNow = true; callStartTimeMs = System.currentTimeMillis()
-            val tapX = if (r.width() <= 135) r.exactCenterX() else dm.widthPixels * 0.908f
-            val tapY = r.exactCenterY()
+            val exactBtn = p?.let { findCallButtonInRow(it) } ?: n
+            val er = Rect(); exactBtn.getBoundsInScreen(er)
+            val tapX = if (er.width() in 24..220) er.exactCenterX() else (if (r.width() <= 135) r.exactCenterX() else dm.widthPixels * 0.908f)
+            val tapY = if (er.height() in 24..220) er.exactCenterY() else r.exactCenterY()
 
             val mode = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getInt("click_mode", 0)
             if (mode == 2) {
                 val path = Path(); path.moveTo(tapX, tapY)
                 dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 85)).build(), null, null)
-            } else if (!n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            } else if (!exactBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK) && !n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 adaptiveClickCall(tapX, tapY)
             }
 
@@ -212,21 +214,42 @@ class AutoCallAccessibilityService : AccessibilityService() {
     }
 
     private fun handleUniversalSimDialog(root: AccessibilityNodeInfo, targetSim: String): Boolean {
-        val isSimDialog = hasText(root, "เลือก SIM") || hasText(root, "Select SIM") || hasText(root, "กรุณาเลือกซิม") || hasText(root, "เลือกซิม") || hasText(root, "Choose SIM")
+        val pkg = root.packageName?.toString() ?: ""
+        val isSystemCallDialog = pkg.contains("telecom", true) || pkg.contains("dialer", true) || pkg.contains("incallui", true) || pkg.contains("android.server.telecom", true) || pkg.contains("samsung.android.incallui", true)
+        val isSimDialog = hasText(root, "เลือก SIM") || hasText(root, "Select SIM") || hasText(root, "กรุณาเลือกซิม") || hasText(root, "เลือกซิม") || hasText(root, "Choose SIM") || hasText(root, "โทรด้วย") || hasText(root, "Call with") || (isSystemCallDialog && (hasText(root, "SIM 1") || hasText(root, "ซิม 1")))
         if (!isSimDialog) return false
         if (simClickLock) return true
-        val clickables = ArrayList<AccessibilityNodeInfo>(); collectClickables(root, clickables)
-        val simButtons = clickables.filter { node ->
-            val texts = ArrayList<String>(); readAll(node, texts); val joined = texts.joinToString(" ")
-            joined.isNotEmpty() && !joined.contains("ยกเลิก") && !joined.contains("Cancel", true) && !joined.contains("กรุณาเลือก") && !joined.contains("เลือก SIM")
+
+        val targetNum = if (targetSim == "ซิม 1") "1" else "2"
+        val allNodes = ArrayList<AccessibilityNodeInfo>(); collect(root, allNodes)
+        var targetNode: AccessibilityNodeInfo? = null
+
+        for (n in allNodes) {
+            val txt = (n.text?.toString() ?: "") + " " + (n.contentDescription?.toString() ?: "")
+            if (txt.contains("SIM $targetNum", true) || txt.contains("SIM$targetNum", true) || txt.contains("ซิม $targetNum", true) || txt.contains("ซิม$targetNum", true)) {
+                targetNode = n
+                break
+            }
         }
-        val targetIndex = if (targetSim == "ซิม 1") 0 else 1
-        simClickLock = true; handler.postDelayed({ simClickLock = false }, 1200L)
-        if (simButtons.size > targetIndex) {
-            val btn = simButtons[targetIndex]
-            if (!btn.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                val r = Rect(); btn.getBoundsInScreen(r); val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
-                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 65)).build(), null, null)
+
+        if (targetNode == null) {
+            val clickables = ArrayList<AccessibilityNodeInfo>(); collectClickables(root, clickables)
+            val simButtons = clickables.filter { node ->
+                val texts = ArrayList<String>(); readAll(node, texts); val joined = texts.joinToString(" ")
+                joined.isNotEmpty() && !joined.contains("ยกเลิก") && !joined.contains("Cancel", true) && !joined.contains("กรุณาเลือก") && !joined.contains("เลือก SIM") && !joined.contains("โทรด้วย")
+            }
+            val targetIndex = if (targetSim == "ซิม 1") 0 else 1
+            if (simButtons.size > targetIndex) targetNode = simButtons[targetIndex]
+        }
+
+        if (targetNode != null) {
+            simClickLock = true; handler.postDelayed({ simClickLock = false }, 1200L)
+            var clickable: AccessibilityNodeInfo? = targetNode
+            while (clickable != null && !clickable.isClickable) clickable = clickable.parent
+            if (clickable == null || !clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                val r = Rect(); targetNode.getBoundsInScreen(r)
+                val path = Path(); path.moveTo(r.exactCenterX(), r.exactCenterY())
+                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 80)).build(), null, null)
             }
             return true
         }
@@ -308,4 +331,32 @@ class AutoCallAccessibilityService : AccessibilityService() {
             dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
         }
     }
+
+    private fun findCallButtonInRow(rowNode: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val dm = resources.displayMetrics
+        val q = java.util.ArrayDeque<AccessibilityNodeInfo>()
+        q.add(rowNode)
+        var bestBtn: AccessibilityNodeInfo? = null
+        var maxRight = 0
+        val r = Rect()
+        while (q.isNotEmpty()) {
+            val n = q.removeFirst()
+            n.getBoundsInScreen(r)
+            val idName = n.viewIdResourceName ?: ""
+            val desc = n.contentDescription?.toString() ?: ""
+            if (idName.contains("call", true) || idName.contains("phone", true) || idName.contains("tel", true) ||
+                desc.contains("โทร", true) || desc.contains("call", true) || desc.contains("phone", true)) {
+                return n
+            }
+            if ((n.isClickable || n.className?.contains("Image") == true) && r.width() in 24..260 && r.height() in 24..260 && r.centerX() > (dm.widthPixels * 0.65f).toInt()) {
+                if (r.right >= maxRight) {
+                    maxRight = r.right
+                    bestBtn = n
+                }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+        }
+        return bestBtn
+    }
+
 }
