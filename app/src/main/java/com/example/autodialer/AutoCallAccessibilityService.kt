@@ -100,7 +100,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
                     if (AutoCallState.emptyScrollCount >= 7) {
                         AutoCallState.isRunning = false; AutoCallState.isCallingNow = false; AutoCallState.emptyScrollCount = 0
                         playBeep(); AutoCallState.onAutoStop?.invoke("โทรครบทุกรายการแล้ว!")
-                    } else { scroll(); handler.postDelayed({ AutoCallState.isCallingNow = false }, 1950L) }
+                    } else { scroll(); handler.postDelayed({ AutoCallState.isCallingNow = false }, 1500L) }
                 } else { AutoCallState.isCallingNow = false }
             }, 500L)
         } else { AutoCallState.emptyScrollCount = 0 }
@@ -165,8 +165,8 @@ class AutoCallAccessibilityService : AccessibilityService() {
             val mode = getSharedPreferences("AutoCallPrefs", Context.MODE_PRIVATE).getInt("click_mode", 0)
             if (mode == 2) {
                 val path = Path(); path.moveTo(tapX, tapY)
-                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 135)).build(), null, null)
-            } else if (!performClickUpwards(exactBtn) && !performClickUpwards(n)) {
+                dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 85)).build(), null, null)
+            } else if (!exactBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK) && !n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                 adaptiveClickCall(tapX, tapY)
             }
 
@@ -328,7 +328,7 @@ class AutoCallAccessibilityService : AccessibilityService() {
         }
         if (mode == 2 || (mode == 0 && !clickedNode)) {
             val p = Path(); p.moveTo(x, y)
-            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 135)).build(), null, null)
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 100)).build(), null, null)
         }
     }
 
@@ -357,18 +357,6 @@ class AutoCallAccessibilityService : AccessibilityService() {
             for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
         }
         return bestBtn
-    }
-
-
-    private fun performClickUpwards(node: AccessibilityNodeInfo?): Boolean {
-        var cur = node
-        var depth = 0
-        while (cur != null && depth < 4) {
-            if (cur.isClickable && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-            cur = cur.parent
-            depth++
-        }
-        return false
     }
 
 }
